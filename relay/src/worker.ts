@@ -120,8 +120,10 @@ export class CodesObject extends DurableObject<Env> {
 /** Per-isolate flood ceiling per client address. Approximate by design: a coarse guard, not the real limits. */
 const edge = new RateLimiter();
 /** Random salt for the edge limiter's keys, in memory only, so it never holds addresses themselves. */
-const edgeSalt = Array.from(crypto.getRandomValues(new Uint8Array(16))).join('.');
+// Made on the first request: Workers don't allow random values while the script is loading.
+let edgeSalt: string | null = null;
 async function edgeKey(ip: string): Promise<string> {
+  edgeSalt ??= Array.from(crypto.getRandomValues(new Uint8Array(16))).join('.');
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${edgeSalt}|${clientPrefix(ip)}`)));
   return Array.from(h.slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
 }

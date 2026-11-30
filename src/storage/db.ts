@@ -45,6 +45,8 @@ export interface Settings {
   welcomeInviteSent: boolean;
   /** The energy choices have been explained once; after that they show as a word and an icon. */
   energyExplained: boolean;
+  /** The first-run intro slides have been seen (or skipped). */
+  introSeen: boolean;
 }
 
 interface DrawbridgeSchema extends DBSchema {

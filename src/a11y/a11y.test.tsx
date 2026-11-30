@@ -52,7 +52,17 @@ describe('accessibility (axe)', () => {
   }, 20_000);
   afterAll(() => vi.unstubAllGlobals());
 
-  it('Today, on first open', async () => {
+  it('the intro, on first open', async () => {
+    expect(document.querySelector('main')?.textContent).toContain('1 of 4');
+    expect(await violations()).toEqual([]);
+    await click('Next');
+    await click('Next');
+    await click('Next');
+    expect(await violations()).toEqual([]); // the last slide, with its two choices
+    await click('Look around first');
+  });
+
+  it('Today', async () => {
     expect(document.querySelector('main')?.textContent).toContain('energy');
     expect(await violations()).toEqual([]);
   });

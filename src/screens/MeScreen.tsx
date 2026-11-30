@@ -14,11 +14,13 @@ interface Props {
   onEdit: () => void;
   onCatchUp: () => void;
   onRecap: () => void;
+  /** Open the intro slides again. */
+  onIntro: () => void;
   /** For the program data credit, which lives at the end of this screen. */
   program?: Program | null;
 }
 
-export function MeScreen({ profile, onEdit, onCatchUp, onRecap, program }: Props) {
+export function MeScreen({ profile, onEdit, onCatchUp, onRecap, onIntro, program }: Props) {
   const heading = useScreenHeading<HTMLHeadingElement>();
   const live = useLive(
     async () => ({ quiet: !!(await getSetting('quietMode')), snoozeUntil: (await getSetting('snoozeUntil')) ?? 0, catchUp: (await listCatchUp()).length }),
@@ -81,6 +83,9 @@ export function MeScreen({ profile, onEdit, onCatchUp, onRecap, program }: Props
         </button>
         <button type="button" class="button quiet" onClick={onCatchUp}>
           Catch up later{catchUp ? ` (${catchUp})` : ''}
+        </button>
+        <button type="button" class="button quiet" onClick={onIntro}>
+          How Drawbridge works
         </button>
       </div>
 

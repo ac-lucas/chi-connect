@@ -7,6 +7,7 @@ import type { Profile } from './model/types';
 import { EnterCodeScreen } from './screens/EnterCodeScreen';
 import { RequestScreen } from './screens/RequestScreen';
 import { MeScreen } from './screens/MeScreen';
+import { Intro } from './screens/Intro';
 import { PeopleScreen } from './screens/PeopleScreen';
 import { ProfileEditor } from './screens/ProfileEditor';
 import { TodayScreen } from './screens/TodayScreen';
@@ -14,7 +15,7 @@ import { AddSessionsScreen } from './screens/AddSessionsScreen';
 import { InviteScreen, type InviteDraft } from './screens/InviteScreen';
 import { CatchUpScreen } from './screens/CatchUpScreen';
 import { RecapScreen } from './screens/RecapScreen';
-import { getProfile, listConnections, requestPersistentStorage, saveProfile, seedDemoOnce, seedDemoScheduleOnce } from './storage/db';
+import { getProfile, getSetting, listConnections, requestPersistentStorage, saveProfile, seedDemoOnce, seedDemoScheduleOnce, setSetting } from './storage/db';
 import { useProgram } from './app/useProgram';
 import { useRelaySync } from './app/useRelaySync';
 import { PersonById } from './screens/PersonById';
@@ -96,6 +97,13 @@ export function App() {
   const afterSetup = useRef<(() => void) | null>(null);
   /** An invite someone was saying yes to when setup opened: Today reopens its drawing. */
   const [resumeYes, setResumeYes] = useState<string | null>(null);
+  /** The intro slides: shown on a first open with no profile, and from the You tab. */
+  const [intro, setIntro] = useState(false);
+  function closeIntro() {
+    setIntro(false);
+    void setSetting('introSeen', true).catch(() => {});
+    window.scrollTo(0, 0);
+  }
 
   // Trying the app on the preview program: start with the ready-made demo schedule, once. No profile needed:
   // people can look around, plan a day and set their energy before they say who they are.
@@ -108,6 +116,8 @@ export function App() {
     getProfile()
       .then(async (p) => {
         await seedDemoOnce().catch(() => {});
+        // First open: the intro, unless they came in through someone's code link (they're mid-connect).
+        if (!p && !(await getSetting('introSeen').catch(() => true)) && !pendingCode) setIntro(true);
         setProfile(p);
       })
       .catch(() => setLoadError(true));
@@ -214,7 +224,21 @@ export function App() {
   };
 
   let body;
-  if (loadError) {
+  if (intro && !loadError) {
+    body = (
+      <Intro
+        hasProfile={!!profile}
+        onExplore={() => {
+          closeIntro();
+          goTab('today');
+        }}
+        onMakeProfile={() => {
+          closeIntro();
+          setScreen({ kind: 'setup', reason: 'This is what people see when you connect. Change it any time.' });
+        }}
+      />
+    );
+  } else if (loadError) {
     body = (
       <div class="card stack" role="alert">
         <p class="lede">This browser won’t let Drawbridge store anything.</p>
@@ -382,6 +406,10 @@ export function App() {
     body = (
       <MeScreen
         profile={profile}
+        onIntro={() => {
+          setIntro(true);
+          window.scrollTo(0, 0);
+        }}
         onEdit={() => setScreen({ kind: 'edit' })}
         onCatchUp={() => setScreen({ kind: 'catchup' })}
         onRecap={() => setScreen({ kind: 'recap' })}
@@ -390,12 +418,12 @@ export function App() {
     );
   }
 
-  const pageTitle = profile === undefined ? '' : screen.kind === 'tabs' ? TAB_TITLES[tab] : SCREEN_TITLES[screen.kind];
+  const pageTitle = profile === undefined ? '' : intro ? 'Welcome' : screen.kind === 'tabs' ? TAB_TITLES[tab] : SCREEN_TITLES[screen.kind];
   useEffect(() => {
     document.title = pageTitle ? `${pageTitle} · Drawbridge` : 'Drawbridge';
   }, [pageTitle]);
 
-  const showTabs = profile !== undefined && !loadError && (screen.kind === 'tabs' || screen.kind === 'person' || screen.kind === 'catchup' || screen.kind === 'recap');
+  const showTabs = profile !== undefined && !loadError && !intro && (screen.kind === 'tabs' || screen.kind === 'person' || screen.kind === 'catchup' || screen.kind === 'recap');
   const requestCount = connections.filter((c) => c.state === 'pending-received').length;
 
   return (

@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => ({
     },
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'intro/*'], // intro/: the intro slides' art
       manifest: {
         name: 'Drawbridge',
         short_name: 'Drawbridge',
