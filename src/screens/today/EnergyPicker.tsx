@@ -2,7 +2,7 @@
 // ("easy on the last day"); today asks first thing, other days show the default until someone picks.
 // Arrow keys move through radios and select as they go (WCAG 3.2.2): each pick is saved but the choices stay open;
 // Done closes them. The screen reader reads each option as it's reached, so picks aren't announced.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { EnergyLevel } from '../../model/types';
 import { dayLabel } from '../../program/program';
 import { ENERGY, ENERGY_ORDER, withEnergy } from '../../schedule/energy';
@@ -31,11 +31,6 @@ export function EnergyPicker({ day, isToday, level, set, name, now }: Props) {
   const [changing, setChanging] = useState(false);
   const changeBtn = useRef<HTMLButtonElement>(null);
   const group = useRef<HTMLFieldSetElement>(null);
-  /** The one-line descriptions show until the first Done; after that a word and an icon are enough. */
-  const [explained, setExplained] = useState(true);
-  useEffect(() => {
-    void getSetting('energyExplained').then((e) => setExplained(!!e));
-  }, []);
 
   const whose = isToday ? 'Today’s energy' : `Energy for ${dayLabel(day, 'long')}`;
 
@@ -49,7 +44,6 @@ export function EnergyPicker({ day, isToday, level, set, name, now }: Props) {
   async function done() {
     // Nothing saved yet: Done confirms what's selected (the default), no need to pick twice.
     if (!set) await save(level);
-    if (!explained) void setSetting('energyExplained', true);
     setChanging(false);
     setTimeout(() => changeBtn.current?.focus(), 0); // keep focus where the choices were
     announce(`${whose}: ${ENERGY[level].label}. ${isToday ? 'Your day’s been updated.' : 'That day’s been updated.'}`);
@@ -60,18 +54,21 @@ export function EnergyPicker({ day, isToday, level, set, name, now }: Props) {
   }
 
   // Today asks until it's set; other days stay folded so planning ahead is one tap away, not in the way.
+  // Folded, it's a small pill beside the screen title: the level in a word and an icon.
   if (!changing && (set || !isToday)) {
     return (
-      <div class="energy-summary">
-        <p>
-          <span aria-hidden="true">{ENERGY[level].glyph} </span>
-          {whose}: <strong>{ENERGY[level].label}</strong>
-          {!set && <span class="muted"> (suggested)</span>}
-        </p>
-        <button type="button" class="button quiet" ref={changeBtn} aria-label={`${set ? 'Change' : 'Pick'} ${isToday ? 'today’s energy' : `energy for ${dayLabel(day, 'long')}`}`} onClick={open}>
-          {set ? 'Change' : 'Pick'}
-        </button>
-      </div>
+      <button
+        type="button"
+        class="energy-pill"
+        ref={changeBtn}
+        aria-label={`${whose}: ${ENERGY[level].label}${set ? '' : ' (suggested)'}. ${set ? 'Change' : 'Pick'}`}
+        onClick={open}
+      >
+        <span aria-hidden="true">{ENERGY[level].glyph}</span>
+        <span>{ENERGY[level].label}</span>
+        {!set && <span class="muted">?</span>}
+        <span class="pill-caret" aria-hidden="true">▾</span>
+      </button>
     );
   }
   return (
@@ -79,18 +76,21 @@ export function EnergyPicker({ day, isToday, level, set, name, now }: Props) {
       <legend>
         {set ? whose : isToday ? `${greeting(new Date(now).getHours())}${name ? `, ${name}` : ''}. How’s your energy?` : `How do you want ${dayLabel(day, 'long')} to go?`}
       </legend>
+      {/* Three across, icon over word; the chosen one's line shows underneath. */}
       <div class="energy-options">
         {ENERGY_ORDER.map((l) => (
           <label key={l} class={`energy-option${l === level ? ' chosen' : ''}`}>
-            <input type="radio" name="energy" value={l} checked={l === level} onChange={() => void choose(l)} />
+            <input type="radio" name="energy" value={l} checked={l === level} onChange={() => void choose(l)} aria-describedby={l === level ? 'energy-line' : undefined} />
             <span class="energy-glyph" aria-hidden="true">
               {ENERGY[l].glyph}
             </span>
             <span class="energy-label">{ENERGY[l].label}</span>
-            {!explained && <span class="energy-line">{ENERGY[l].line}</span>}
           </label>
         ))}
       </div>
+      <p id="energy-line" class="energy-line" aria-live="polite">
+        {ENERGY[level].line}
+      </p>
       <div class="actions">
         <button type="button" class="button secondary" onClick={() => void done()}>
           Done

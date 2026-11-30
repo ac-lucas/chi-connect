@@ -306,7 +306,7 @@ export function InviteScreen({ me, draft, relay, onSent, onCancel }: Props) {
           </div>
 
           <fieldset class="stack">
-            <legend>Your doodle</legend>
+            <legend>Your drawing</legend>
             <p class="hint">Everyone draws the same prompt. At the meetup they hold up yours and you hold up theirs: look for your own. Skip it and one is made for you.</p>
             <DoodlePad
               key={padKey}

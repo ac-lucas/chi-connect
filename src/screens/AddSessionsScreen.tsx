@@ -124,7 +124,7 @@ export function AddSessionsScreen({ program, initialDay, onDone }: Props) {
                 </div>
                 <button
                   type="button"
-                  class={`button ${isSaved ? '' : 'secondary'}`}
+                  class={`button secondary${isSaved ? ' is-on' : ''}`}
                   aria-pressed={isSaved}
                   aria-label={`${isSaved ? "Added" : "Add"} ${s.title}`}
                   onClick={() => void toggle(s)}

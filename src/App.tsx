@@ -96,6 +96,8 @@ export function App() {
   const [resumeYes, setResumeYes] = useState<string | null>(null);
   /** The intro slides: shown on a first open with no profile, and from the You tab. */
   const [intro, setIntro] = useState(false);
+  /** From People's empty state: open Today's Open to meet for the session on now or next. */
+  const [openToMeetNext, setOpenToMeetNext] = useState(false);
   function closeIntro() {
     setIntro(false);
     void setSetting('introSeen', true).catch(() => {});
@@ -353,6 +355,8 @@ export function App() {
   } else if (tab === 'today') {
     body = program ? (
       <TodayScreen
+        openToMeetNext={openToMeetNext}
+        onOpenToMeetShown={() => setOpenToMeetNext(false)}
         name={profile?.displayName ?? ''}
         program={program}
         relay={relay}
@@ -393,6 +397,10 @@ export function App() {
         myTags={profile.tags}
         onConnect={() => setScreen({ kind: 'connect' })}
         onOpen={(id) => setScreen({ kind: 'person', id })}
+        onOpenToMeet={() => {
+          goTab('today');
+          setOpenToMeetNext(true);
+        }}
       />
     );
   } else if (profile) {

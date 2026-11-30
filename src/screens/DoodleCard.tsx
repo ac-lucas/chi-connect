@@ -22,6 +22,27 @@ import { HoldUpButton, HoldUpDialog } from './HoldUpDialog';
 const STROKE = 9;
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/**
+ * A square viewBox around the drawing itself (plus a little room for the line), so it fills its card instead of
+ * sitting in a corner of the 256-square canvas. Small drawings are scaled up only so far (a dot stays a dot).
+ */
+export function fitBox(d: Doodle): string {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const stroke of d) for (const [x, y] of stroke) {
+    if (x < x0) x0 = x;
+    if (y < y0) y0 = y;
+    if (x > x1) x1 = x;
+    if (y > y1) y1 = y;
+  }
+  if (!Number.isFinite(x0)) return '-12 -12 280 280';
+  const size = Math.max(x1 - x0, y1 - y0, 96);
+  const pad = Math.max(size * 0.08, STROKE);
+  const side = size + pad * 2;
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  return `${(cx - side / 2).toFixed(1)} ${(cy - side / 2).toFixed(1)} ${side.toFixed(1)} ${side.toFixed(1)}`;
+}
+
 export const promptText = (key: string | undefined) => (isPromptKey(key) ? PROMPTS[key] : 'anything at all');
 /** The prompt's words, or nothing for an invite without one (so a label doesn't say "anything at all"). */
 export const promptOf = (key: string | undefined) => (isPromptKey(key) ? PROMPTS[key] : undefined);
@@ -31,7 +52,7 @@ export function DoodleGraphic({ doodle, size, label }: { doodle: Doodle; size?: 
   return (
     <svg
       class="doodle-graphic"
-      viewBox="-12 -12 280 280"
+      viewBox={fitBox(doodle)}
       style={size ? { width: size, height: size } : undefined}
       role={label ? 'img' : undefined}
       aria-label={label}
@@ -149,11 +170,12 @@ export function DoodlePad({ prompt, onChange }: { prompt: string; onChange: (enc
           Picked for you: {picked}. It will say so on their screen.
         </p>
       )}
-      <div class="actions">
-        <button type="button" class="button quiet" disabled={!strokes.length} onClick={() => commit(strokes.slice(0, -1))}>
+      {/* Undo and Clear appear with the first line; their space is kept, so nothing below jumps. */}
+      <div class="actions pad-actions">
+        <button type="button" class="button quiet" hidden={!strokes.length} onClick={() => commit(strokes.slice(0, -1))}>
           Undo
         </button>
-        <button type="button" class="button quiet" disabled={!strokes.length} onClick={() => commit([])}>
+        <button type="button" class="button quiet" hidden={!strokes.length} onClick={() => commit([])}>
           Clear
         </button>
         <button type="button" class="button quiet" onClick={() => commit(makeForMe().map((s) => [...s]))}>
@@ -257,7 +279,7 @@ export function DoodleReplay({ items, fg, bg }: { items: { doodle: Doodle; label
 
   return (
     <div class="doodle-replay">
-      <svg class={`doodle-graphic${fade ? ' erasing' : ''}`} viewBox="-12 -12 280 280" role="img" aria-label={item.label}>
+      <svg class={`doodle-graphic${fade ? ' erasing' : ''}`} viewBox={fitBox(item.doodle)} role="img" aria-label={item.label}>
         {item.doodle.map((s, i) => (
           <path
             key={`${index}-${i}`}
@@ -345,7 +367,7 @@ export function MeetupDoodleView({ invite, people, onClose }: { invite: Invite; 
       lead={lead}
       srHint={srHint}
       onClose={onClose}
-      art={<DoodleReplay key={showMine ? 'mine' : 'theirs'} items={items} fg={c.fg} bg={c.bg} />}
+      art={<div class="flip-in" key={showMine ? 'mine' : 'theirs'}><DoodleReplay items={items} fg={c.fg} bg={c.bg} /></div>}
       title={title}
       titleSpoken={titleSpoken}
       actions={

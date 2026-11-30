@@ -1,7 +1,8 @@
 // One row of the day plan with its actions. Changes are written to storage; the screen reloads by itself.
+import { DemoText } from '../../ui/DemoText';
 import { useRef, useState } from 'preact/hooks';
 import type { Connection, Invite, ScheduleItem } from '../../model/types';
-import { clockTime as clock, dayKey, timeRange, timeRangeSpoken } from '../../program/program';
+import { clockTime as clock, dayKey, timeRangeSpoken } from '../../program/program';
 import type { PlannedBreak } from '../../schedule/breaks';
 import { cancelInvite, declineInvite, inviteTitle } from '../../schedule/invites';
 import { alsoGoing, namesList } from '../../schedule/overlap';
@@ -175,7 +176,12 @@ export function DayRow(props: Props) {
           .join(' · ')
       : '';
   return (
-    <li
+    <li class="tl-item">
+      {/* The start time down the left of the day, beside the rail. Read out in full inside the row. */}
+      <span class="tl-time" aria-hidden="true">
+        {clock(rowStart(r))}
+      </span>
+      <div
       class={`day-row ${rowClass(r)}${merged ? ' is-social' : ''}${past ? ' is-past' : ''}${highlighted ? ' just-added' : ''}${open ? ' is-open' : ''}${drag ? ' dragging' : ''}`}
       style={{ '--drag': `${shift}px` }}
       onClick={toggleFromRow}
@@ -200,7 +206,7 @@ export function DayRow(props: Props) {
       </span>
       <div class="day-body">
         <p class="day-time">
-          <span aria-hidden="true">{timeRange(rowStart(r), rowEnd(r))}</span>
+          <span aria-hidden="true">until {clock(rowEnd(r))}</span>
           <span class="visually-hidden">{timeRangeSpoken(rowStart(r), rowEnd(r))}</span>
           {r.kind !== 'invite' && <span class="day-kind"> · {rowKindLabel(r)}</span>}
           {past && <span class="day-kind"> · Ended</span>}
@@ -208,7 +214,7 @@ export function DayRow(props: Props) {
         </p>
         <p class="day-title">
           <button type="button" class="row-toggle" aria-expanded={open} aria-controls={actionsId} onClick={() => { onSwipe(null); onToggle(); }}>
-            {r.kind === 'invite' && r.invite ? inviteTitle(r.invite, r.invite.acceptedIds.map(nameOf)) : rowTitle(r)}
+            <DemoText text={r.kind === 'invite' && r.invite ? inviteTitle(r.invite, r.invite.acceptedIds.map(nameOf)) : rowTitle(r)} />
             <span class="row-chevron" aria-hidden="true">
               {open ? '▴' : '▾'}
             </span>
@@ -274,6 +280,7 @@ export function DayRow(props: Props) {
           </button>
         )}
         {r.kind === 'invite' && m && <MeetupActions r={m} relay={relay} onShowShape={onShowShape} open={open} />}
+      </div>
       </div>
     </li>
   );

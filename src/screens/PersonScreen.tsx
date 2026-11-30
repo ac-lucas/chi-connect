@@ -1,4 +1,6 @@
 import { useState } from 'preact/hooks';
+import { doodleColor } from '../schedule/doodle';
+import { DemoText } from '../ui/DemoText';
 import type { Connection, Tag } from '../model/types';
 import { NotesSection } from './NotesSection';
 import { approveRequest } from '../relay/protocol';
@@ -30,6 +32,8 @@ interface Props {
 }
 
 export function PersonScreen({ connection: c, myTags, justConnected, relay, program, onBack, onRemoved }: Props) {
+  /** Just connected (face to face, or a yes given here): the connect moment shows. */
+  const [moment, setMoment] = useState(!!justConnected);
   const heading = useScreenHeading<HTMLHeadingElement>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -71,6 +75,8 @@ export function PersonScreen({ connection: c, myTags, justConnected, relay, prog
       const me = c.sendCard ? await getProfile() : null;
       const done = await approveRequest(relay, await getHome(), c, me ? toSharedProfile(me) : undefined);
       await updateConnection(c.id, { state: done.state, connectedAt: done.connectedAt, myMailboxId: done.myMailboxId, sendCard: undefined });
+      setMoment(true);
+      if (typeof navigator.vibrate === 'function') navigator.vibrate(12); // where supported (verify per device)
       announce(`You’re connected with ${name}.`);
     } catch (e) {
       setProblem(relayProblemText(e)); // shown in a role=alert, which is read out: don't announce it twice
@@ -104,21 +110,28 @@ export function PersonScreen({ connection: c, myTags, justConnected, relay, prog
       </div>
       <div>
         <h2 id="person-heading" ref={heading} tabIndex={-1}>
-          {name}
+          <DemoText text={name} />
         </h2>
         {c.state === 'pending-received' ? (
           <p class="lede">{name} would like to connect.</p>
         ) : c.state === 'pending-sent' ? (
           <p class="lede">Request sent.</p>
-        ) : justConnected ? (
-          <p class="lede">You’re connected. Nice one.</p>
-        ) : (
+        ) : moment ? null : (
           since && !c.demo && <p class="muted">{`Connected ${since}${c.via === 'face-to-face' ? ', face to face' : ''}`}</p>
         )}
       </div>
 
+      {/* The connect moment: a card in their color, and the topics you share light up one by one. */}
+      {moment && c.state === 'connected' && (
+        <div class="connect-moment" role="status" style={{ background: doodleColor(c.id).bg, color: doodleColor(c.id).fg }}>
+          <p>
+            You and <DemoText text={name} /> are connected.
+          </p>
+        </div>
+      )}
+
       {/* Sent by six-digit code: there's no card to show until they say yes. */}
-      {!c.awaitingCard && <SharedTopics mine={myTags} theirs={c.profile.tags} name={name} />}
+      {!c.awaitingCard && <SharedTopics mine={myTags} theirs={c.profile.tags} name={name} lightUp={moment} />}
       {!c.awaitingCard && <ProfileCard profile={c.profile} hideName />}
 
       {c.state === 'connected' && !quiet && (

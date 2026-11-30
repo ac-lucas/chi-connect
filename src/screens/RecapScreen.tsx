@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { Truss } from '../ui/Truss';
 import type { Program } from '../program/types';
 import { onDay, programDays, startOfDay } from '../program/program';
 import { busyFrom, planDay } from '../schedule/breaks';
@@ -60,6 +61,7 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
         </h2>
         <p class="muted">Made on this phone from your own plans. Nobody else sees it.</p>
       </div>
+      <Truss />
       {!recap ? (
         <p class="muted">Putting it together…</p>
       ) : recap.sessions === 0 ? (

@@ -245,13 +245,17 @@ const dinoRight = (): Local[] => [
 const PICKED: Record<string, { name: string; draw: () => Local[] }> = {
   bridge: {
     name: 'a bridge',
+    // A truss arch (Pittsburgh's yellow bridges) over three lines of river, so it reads as a bridge, not a dome.
     draw: () => {
-      const y = (x: number) => 0.35 - 0.95 * Math.sin((Math.PI * (x + 0.85)) / 1.7);
+      const y = (x: number) => 0.15 - 0.8 * Math.sin((Math.PI * (x + 0.85)) / 1.7);
+      const river = (at: number, w: number) => curve(18, (t) => [-w + 2 * w * t, at + 0.05 * Math.sin(t * 3 * TAU)]);
       return [
-        poly([-1, 0.35], [1, 0.35]),
-        arc(28, -0.85, 0.85, 0.35, 0.95),
-        ...[-0.45, 0, 0.45].map((x) => poly([x, y(x)], [x, 0.35])),
-        curve(20, (t) => [-0.9 + 1.8 * t, 0.75 + 0.08 * Math.sin(t * 3 * TAU)]),
+        poly([-1, 0.15], [1, 0.15]),
+        arc(28, -0.85, 0.85, 0.15, 0.8),
+        poly([-0.85, 0.15], [-0.55, y(-0.55)], [-0.3, 0.15], [0, y(0)], [0.3, 0.15], [0.55, y(0.55)], [0.85, 0.15]),
+        river(0.45, 0.9),
+        river(0.65, 0.7),
+        river(0.85, 0.5),
       ];
     },
   },

@@ -1,10 +1,12 @@
 // Today (F10, F11, F22): energy, the day plan with suggested breaks, invites and suggestions.
 // Data comes from storage through a live query, so every change (here, from a sync, or another tab) shows up
 // without anyone calling refresh. The day's rows, actions and forms live in ./today/.
+import { DemoText } from '../ui/DemoText';
+import { Fragment } from 'preact';
 import { DayPicker } from '../ui/DayPicker';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Invite, ScheduleItem } from '../model/types';
-import { clockTime as clock, dayLabel, nextDay, onDay, overlaps, programDays, startOfDay, timeRangeSpoken } from '../program/program';
+import { clockTime as clock, dayKey, dayLabel, nextDay, onDay, overlaps, programDays, startOfDay, timeRangeSpoken } from '../program/program';
 import type { Program } from '../program/types';
 import { busyFrom, planDay, type PlannedBreak } from '../schedule/breaks';
 import { levelForDay } from '../schedule/energy';
@@ -24,7 +26,7 @@ import { DayRow } from './today/DayRow';
 import { EnergyPicker } from './today/EnergyPicker';
 import { HeadsUpCard } from './today/HeadsUpCard';
 import { ProtectForm } from './today/ProtectForm';
-import { buildRows, isOnMeetup, meetupContext, meetupOf, PROTECT_LABELS, rowKey, type InviteRow } from './today/rows';
+import { rowStart, buildRows, isOnMeetup, meetupContext, meetupOf, PROTECT_LABELS, rowKey, type InviteRow } from './today/rows';
 import { useTodayData } from './today/useTodayData';
 
 interface Props {
@@ -33,6 +35,9 @@ interface Props {
   relay: Transport | null;
   /** My interest topics (keys), for wildcard suggestions. */
   myTopics: string[];
+  /** Open the Open to meet drawing for the session on now or next (from People). */
+  openToMeetNext?: boolean;
+  onOpenToMeetShown?: () => void;
   onAddSessions: (day: number) => void;
   onInvite: (draft: InviteDraft) => void;
   /** The day to show (kept by the app across screens); null = today. */
@@ -54,7 +59,7 @@ interface Props {
 /** Re-read storage this often even when nothing is written, so expired invites tidy away. */
 const TIDY_EVERY_MS = 3 * 60_000;
 
-export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onInvite, day: shownDay, onDayChange, highlight, onHighlightShown, onRecap, needsProfile, onYesNeedsProfile, resumeYes, onResumed, onConnect }: Props) {
+export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, relay, myTopics, onAddSessions, onInvite, day: shownDay, onDayChange, highlight, onHighlightShown, onRecap, needsProfile, onYesNeedsProfile, resumeYes, onResumed, onConnect }: Props) {
   const heading = useScreenHeading<HTMLHeadingElement>();
   const now = useClock(30_000);
   const { items, energyDays, skipped, invites, incoming, connections, hiddenPrompts } = useTodayData(Math.floor(now / TIDY_EVERY_MS));
@@ -188,23 +193,72 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
     };
   }, [highlightItem?.id, day]);
 
+  // F22: changing the day's energy says what it did to the day ("Two breathers added"), shown and read out once
+  // the picks settle (arrowing through the choices saves each one; it shouldn't talk over every step).
+  const breathersNow = plan.breaks.filter((b) => b.kind !== 'meal').length;
+  const lastPlan = useRef<{ day: number; level: string; breathers: number } | null>(null);
+  const settled = useRef<{ day: number; breathers: number } | null>(null);
+  const [changeNote, setChangeNote] = useState<string | null>(null);
+  useEffect(() => {
+    const last = lastPlan.current;
+    lastPlan.current = { day, level: dayLevel, breathers: breathersNow };
+    if (!last || last.day !== day) {
+      settled.current = { day, breathers: breathersNow };
+      setChangeNote(null);
+      return;
+    }
+    if (last.level === dayLevel) return;
+    const from = settled.current?.day === day ? settled.current.breathers : last.breathers;
+    const t = setTimeout(() => {
+      settled.current = { day, breathers: breathersNow };
+      const d = breathersNow - from;
+      const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
+      const count = (k: number) => `${k === 1 ? 'One breather' : `${words[k] ?? k} breathers`}`;
+      setChangeNote(d > 0 ? `${count(d)} added.` : d < 0 ? `${count(-d)} fewer.` : breathersNow ? 'Same breathers, new lengths.' : null);
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [day, dayLevel, breathersNow]);
+
+  // From People: hold up the Open to meet drawing for the session on now or next today (or lunch, if that's next).
+  useEffect(() => {
+    if (!openToMeetNext) return;
+    onOpenToMeetShown?.();
+    const next = rows.find((r) => (r.kind === 'session' || (r.kind === 'break' && r.brk.kind === 'meal')) && (r.kind === 'break' ? r.brk.end : r.item.end) > now);
+    if (!next) return announce('Nothing left on today’s plan. Add a session to be open to meet there.');
+    if (next.kind === 'session') setOpenFor({ key: next.item.programSessionId ?? next.item.id, title: next.item.title });
+    else if (next.kind === 'break') setOpenFor({ key: `lunch:${dayKey(next.brk.start)}`, title: 'lunch' });
+  }, [openToMeetNext]);
+
+  /** Where the now line goes: before the first row that hasn't started yet (today only; -1 elsewhere). */
+  const nowAt = day === today ? (() => {
+    const i = rows.findIndex((r) => rowStart(r) > now);
+    return i === -1 ? rows.length : i;
+  })() : -1;
+
   return (
     <section class="stack" aria-labelledby="today-heading">
-      <div>
-        <h2 id="today-heading" ref={heading} tabIndex={-1}>
-          {day === today ? 'Today' : dayLabel(day, 'long')}
-        </h2>
-        <p class="muted">{day === today ? dayLabel(day, 'long') : todayOver && day === dayAfter ? 'Today’s done. Here’s tomorrow.' : 'Planning ahead'}</p>
+      {/* Title and date, with the day's energy as a pill beside them (it opens into the full choice below). */}
+      <div class="today-head">
+        <div>
+          <h2 id="today-heading" ref={heading} tabIndex={-1}>
+            {day === today ? 'Today' : dayLabel(day, 'long')}
+          </h2>
+          <p class="muted">{day === today ? dayLabel(day, 'long') : todayOver && day === dayAfter ? 'Today’s done. Here’s tomorrow.' : 'Planning ahead'}</p>
+        </div>
+        {upcoming && <EnergyPicker key={day} day={day} isToday={day === today} level={dayLevel} set={energySet} name={name} now={now} />}
       </div>
 
-      {upcoming && <EnergyPicker key={day} day={day} isToday={day === today} level={dayLevel} set={energySet} name={name} now={now} />}
-
       {days.length > 1 && <DayPicker days={days} day={day} onPick={setDay} />}
+      {changeNote && (
+        <p class="change-note" role="status">
+          {changeNote}
+        </p>
+      )}
 
       {meetupNow?.invite && (
         <section class="card stack shape-now now-card" aria-labelledby="shape-now-heading">
           <h3 id="shape-now-heading">
-            {meetupNow.item.start > now ? `Starting at ${clock(meetupNow.item.start)}` : 'On now'}: {inviteTitle(meetupNow.invite, meetupNow.invite.acceptedIds.map(nameOf))}
+            {meetupNow.item.start > now ? `Starting at ${clock(meetupNow.item.start)}` : 'On now'}: <DemoText text={inviteTitle(meetupNow.invite, meetupNow.invite.acceptedIds.map(nameOf))} />
           </h3>
           <p>{meetupContext(meetupNow.item, meetupNow.invite)}</p>
           <p class="shape-line">
@@ -219,28 +273,6 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
             </button>
           </div>
         </section>
-      )}
-
-      <div class="actions">
-        <button type="button" class="button" onClick={() => onAddSessions(day)}>
-          Add sessions
-        </button>
-        <button type="button" class="button secondary" ref={protectBtn} aria-expanded={protecting} aria-controls="protect-form" onClick={() => setProtecting((p) => !p)}>
-          Protect some time
-        </button>
-      </div>
-
-      {/* Right after its button, so reading and Tab order follow it. */}
-      {protecting && (
-        <ProtectForm
-          day={day}
-          sessions={dayItems.filter((i) => i.type === 'session' || i.type === 'invite')}
-          onAdd={async (from, minutes) => {
-            await addProtected('recharge', from, minutes);
-            closeProtect();
-          }}
-          onCancel={closeProtect}
-        />
       )}
 
       <InvitesPanel
@@ -282,7 +314,10 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
         )}
         {rows.length > 0 && (
           <ol class="day">
-            {rows.map((r) => (
+            {rows.map((r, i) => (
+              <Fragment key={rowKey(r)}>
+              {/* The now line: between the last row that has started and the next one, today only. */}
+              {i === nowAt && <NowLine now={now} />}
               <DayRow
                 key={rowKey(r)}
                 r={r}
@@ -305,8 +340,31 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
                   r.kind === 'protected' ? dayItems.find((i) => i.type === 'session' && overlaps(i, r.item))?.title : undefined
                 }
               />
+              </Fragment>
             ))}
+            {nowAt === rows.length && <NowLine now={now} />}
           </ol>
+        )}
+        {/* Adding to the day lives at the end of the day. */}
+        <div class="actions day-end">
+          <button type="button" class="button secondary" onClick={() => onAddSessions(day)}>
+            <span aria-hidden="true">+</span> Add sessions
+          </button>
+          <button type="button" class="button quiet" ref={protectBtn} aria-expanded={protecting} aria-controls="protect-form" onClick={() => setProtecting((p) => !p)}>
+            Protect some time
+          </button>
+        </div>
+        {/* Right after its button, so reading and Tab order follow it. */}
+        {protecting && (
+          <ProtectForm
+            day={day}
+            sessions={dayItems.filter((i) => i.type === 'session' || i.type === 'invite')}
+            onAdd={async (from, minutes) => {
+              await addProtected('recharge', from, minutes);
+              closeProtect();
+            }}
+            onCancel={closeProtect}
+          />
         )}
       </section>
 
@@ -344,5 +402,14 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
 
       {shapeFor && shapeInvite && <MeetupDoodleView invite={shapeInvite} people={connections} onClose={() => setShapeFor(null)} />}
     </section>
+  );
+}
+
+/** A gold line across the day at the current time, with the time in words (so it isn't color alone). */
+function NowLine({ now }: { now: number }) {
+  return (
+    <li class="now-line">
+      <span class="now-time">Now · {clock(now)}</span>
+    </li>
   );
 }

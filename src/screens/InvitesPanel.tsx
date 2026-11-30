@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { DemoText } from '../ui/DemoText';
 import type { Connection, Invite, ScheduleItem } from '../model/types';
 import { clockTime, dayLabel, overlaps, startOfDay, timeRange, timeRangeSpoken } from '../program/program';
 import { describeSpot } from '../schedule/spot';
@@ -72,6 +73,9 @@ export function InvitesPanel({ invites, items, relay, heldUntil, onAccepted, nee
         .catch(() => {});
       setDrawingFor(null);
       setMyDoodle(null);
+      // The yes moment: both drawings side by side and where to be, in place of the invite that just went.
+      setJustYes({ id: i.id, theirs: i.doodle, mine: myDoodle, line: `You’re in. ${dayLabel(i.start, 'long') === dayLabel(Date.now(), 'long') ? '' : `${dayLabel(i.start, 'long')}, `}${clock(i.start)}${i.place ? `, ${i.place}` : ''}.` });
+      if (typeof navigator.vibrate === 'function') navigator.vibrate(12); // a small tap where supported (verify per device)
       onAccepted?.(i.start);
       announce(`Added to ${dayLabel(i.start, 'long')}: ${KIND_INFO[i.kind].label} with ${i.senderName}, ${timeRangeSpoken(i.start, i.end)}${i.place ? `, ${i.place}` : ''}.`);
     } catch {
@@ -82,6 +86,12 @@ export function InvitesPanel({ invites, items, relay, heldUntil, onAccepted, nee
     }
   }
 
+  const [justYes, setJustYes] = useState<{ id: string; theirs?: string; mine: string | null; line: string } | null>(null);
+  const yesCard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (justYes) yesCard.current?.focus();
+  }, [justYes?.id]);
+
   async function no(i: Invite) {
     await declineInvite(i);
     announce('Removed. Nobody is told.');
@@ -90,6 +100,24 @@ export function InvitesPanel({ invites, items, relay, heldUntil, onAccepted, nee
 
   return (
     <section class="stack" aria-labelledby={invites.length > 0 ? 'invites-heading' : undefined} aria-label={invites.length > 0 ? undefined : 'Invites'}>
+      {justYes && (
+        <div class="card yes-card" ref={yesCard} tabIndex={-1} role="status">
+          <span class="yes-pair" aria-hidden="true">
+            <span class="intro-swatch" style={{ background: doodleColor(justYes.id).bg, color: doodleColor(justYes.id).fg }}>
+              <DoodleGraphic doodle={doodleOr(justYes.theirs, justYes.id)} size="4rem" />
+            </span>
+            {justYes.mine && (
+              <span class="intro-swatch" style={{ background: doodleColor(justYes.id).bg, color: doodleColor(justYes.id).fg }}>
+                <DoodleGraphic doodle={doodleOr(justYes.mine, `${justYes.id}:me`)} size="4rem" />
+              </span>
+            )}
+          </span>
+          <p class="yes-line">{justYes.line}</p>
+          <button type="button" class="button quiet" onClick={() => setJustYes(null)}>
+            Got it
+          </button>
+        </div>
+      )}
       {invites.length > 0 && <h3 id="invites-heading" class="section-label">Invites ({invites.length})</h3>}
       {invites.map((i) => {
         // Anything already in the day at that time: a session, another meetup, or time you protected.
@@ -100,7 +128,7 @@ export function InvitesPanel({ invites, items, relay, heldUntil, onAccepted, nee
             <div>
               <h4 id={`inv-${i.id}`} class="invite-title">
                 <span aria-hidden="true">{KIND_INFO[i.kind].glyph} </span>
-                {KIND_INFO[i.kind].label} with {i.senderName}
+                {KIND_INFO[i.kind].label} with <DemoText text={i.senderName} />
               </h4>
               <p class="day-time">
                 {/* Always say which day: an invite can be for a day other than the one you're looking at. */}
@@ -121,7 +149,7 @@ export function InvitesPanel({ invites, items, relay, heldUntil, onAccepted, nee
             </div>
             {clash && <p class="hint">Heads-up: overlaps {clash.type === 'protected' ? `your ${clash.title} time` : clash.title}.</p>}
             {drawingFor === i.id && <DoodlePad prompt={promptText(i.prompt)} onChange={setMyDoodle} />}
-            <div class="actions">
+            <div class={`actions${drawingFor === i.id ? " stacked" : ""}`}>
               {drawingFor === i.id ? (
                 <button type="button" id={`yes-${i.id}`} class="button" disabled={busy === i.id} aria-describedby={`inv-${i.id}`} onClick={() => void keepingFocus(() => yes(i))}>
                   {myDoodle ? 'Send my yes' : 'Skip drawing, say yes'}

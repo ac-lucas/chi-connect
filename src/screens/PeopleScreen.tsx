@@ -1,4 +1,5 @@
 import { sharedTags } from '../model/tags';
+import { DemoText } from '../ui/DemoText';
 import type { Connection, Tag } from '../model/types';
 import { useScreenHeading } from '../ui/useScreenHeading';
 
@@ -6,11 +7,13 @@ interface Props {
   connections: Connection[];
   myTags: Tag[];
   onConnect: () => void;
+  /** Go to Today and hold up the Open to meet drawing for the session on now or next. */
+  onOpenToMeet?: () => void;
   onOpen: (id: string) => void;
   /** Present only when a relay is configured. */
 }
 
-export function PeopleScreen({ connections, myTags, onConnect, onOpen }: Props) {
+export function PeopleScreen({ connections, myTags, onConnect, onOpen, onOpenToMeet }: Props) {
   const heading = useScreenHeading<HTMLHeadingElement>();
   const newest = (a: Connection, b: Connection) => (b.connectedAt ?? b.requestedAt ?? 0) - (a.connectedAt ?? a.requestedAt ?? 0);
   // Demo people sit in the same list as everyone else (no separate section or label).
@@ -25,7 +28,7 @@ export function PeopleScreen({ connections, myTags, onConnect, onOpen }: Props) 
       <li key={c.id}>
         <button type="button" class="person-row" onClick={() => onOpen(c.id)}>
           <span class="person-name" dir="auto">
-            {c.profile.displayName}
+            <DemoText text={c.profile.displayName} />
           </span>
           {line && <span class="muted">{line}</span>}
           <span class="person-shared">
@@ -57,9 +60,16 @@ export function PeopleScreen({ connections, myTags, onConnect, onOpen }: Props) 
       )}
 
       {real.length === 0 ? (
-        <div class="card stack">
-          <p class="lede">Nobody here yet.</p>
+        <div class="card stack empty-state">
+          <p class="lede">Nobody yet. Let’s find someone!</p>
           <p>Meet someone, swap codes, and they show up here with the topics you share.</p>
+          {onOpenToMeet && (
+            <div class="actions">
+              <button type="button" class="button secondary" onClick={onOpenToMeet}>
+                Open to meet at your next session
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <section aria-labelledby="your-people" class="stack">

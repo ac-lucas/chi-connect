@@ -257,22 +257,32 @@ details summary { cursor: pointer; min-height: var(--min-target); display: flex;
 }
 
 /* Today: energy and rhythm */
-.energy-summary { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
-.energy-summary p { margin: 0; }
-.energy-options { display: grid; gap: 0.5rem; }
+/* Today header: title left, energy pill right; the open picker takes the full width under the title. */
+.today-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
+.today-head > div { flex: 1 1 12rem; }
+.today-head > .energy { flex: 1 1 100%; }
+.energy-pill {
+  display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--min-target); padding: 0.375rem 0.875rem;
+  border-radius: var(--r-pill); border: 2px solid var(--accent); background: var(--surface); color: var(--accent);
+  font: inherit; font-weight: 800; cursor: pointer; flex: none;
+}
+.pill-caret { font-size: 0.75em; }
+.energy-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
 .energy-option {
-  display: grid; grid-template-columns: 2rem 1fr; column-gap: 0.75rem; align-items: center;
-  padding: 0.75rem; border: 2px solid var(--border); border-radius: var(--radius); background: var(--surface); cursor: pointer;
-  min-height: var(--min-target);
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s1);
+  padding: var(--s3) var(--s2); border: 2px solid var(--border); border-radius: var(--r-md); background: var(--surface); cursor: pointer;
+  min-height: 4.5rem; text-align: center;
 }
 .energy-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .energy-option:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .energy-option.chosen { border-color: var(--accent); background: var(--accent-soft); }
 /* Decorative tick: the radio already says "checked". The `/ ''` alt text hides it from screen readers where supported. */
-.energy-option.chosen .energy-label::after { content: '  ✓'; content: '  ✓' / ''; }
-.energy-glyph { grid-row: span 2; font-size: 1.5rem; text-align: center; }
-.energy-label { font-weight: 700; }
-.energy-line { color: var(--muted); font-size: 0.9375rem; }
+.energy-option.chosen .energy-label::after { content: ' ✓'; content: ' ✓' / ''; }
+.energy-glyph { font-size: 1.75rem; line-height: 1; transition: transform 0.15s ease-out; }
+.energy-option.chosen .energy-glyph { animation: energy-pop 0.15s ease-out; }
+@keyframes energy-pop { from { transform: scale(0.85); } to { transform: scale(1); } }
+.energy-label { font-weight: 800; }
+.energy-line { color: var(--muted); font-size: var(--t-sm); margin: var(--s2) 0 0; }
 .day { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 .day-row {
   display: grid; grid-template-columns: 2rem 1fr; gap: 0.5rem 0.75rem; align-items: start;
@@ -282,15 +292,20 @@ details summary { cursor: pointer; min-height: var(--min-target); display: flex;
 .day-row.is-break { border-color: transparent; background: transparent; box-shadow: none; }
 .day-row.is-protected { border-width: 2px; border-color: var(--accent); }
 .day-glyph { font-size: 1.25rem; text-align: center; line-height: 1.5; }
-.day-time { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.day-time { margin: 0; font-size: var(--t-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+/* The title leads; the time line follows it (reading order in the code stays time first). */
+.day-body { display: flex; flex-direction: column; }
+.day-body > .day-title { order: -1; }
 .day-kind { color: var(--muted); font-weight: 400; }
-.day-title { margin: 0; }
+.day-title { margin: 0; font-size: var(--t-row); font-weight: 800; }
 /* The row's title opens its actions. It reads as the title, with a small chevron; the whole row is tappable too. */
 .row-toggle {
   font: inherit; font-weight: inherit; color: inherit; background: none; border: 0; padding: 0.125rem 0; margin: 0;
-  text-align: start; cursor: pointer; min-height: 2rem; display: inline-flex; align-items: baseline; gap: 0.375rem;
+  text-align: start; cursor: pointer; min-height: 2rem; display: flex; width: 100%; justify-content: space-between;
+  align-items: baseline; gap: 0.5rem;
 }
-.row-chevron { color: var(--muted); font-size: 0.875em; }
+/* Pinned to the right edge whatever the title's length. */
+.row-chevron { color: var(--muted); font-size: 1rem; flex: none; width: 1.25rem; text-align: center; }
 .day-row.is-open { border-color: var(--accent); }
 .day-body > * + * { margin-top: 0.125rem; }
 .day-actions:empty { display: none; }
@@ -306,9 +321,12 @@ details summary { cursor: pointer; min-height: var(--min-target); display: flex;
 .day-actions .button[aria-pressed='true'] { font-weight: 800; text-decoration: none; border-color: var(--accent); }
 .heads-up { border-left: 6px solid var(--accent); }
 .sessions { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-.session-row { display: flex; gap: 0.75rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+/* Add / Added stays in one spot, the same width either way, so nothing jumps when it changes. */
+.session-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; align-items: start; }
+.session-row > .button { min-width: 6.5rem; }
+.button.secondary.is-on { background: var(--accent-soft); }
 .session-row.saved { border-color: var(--accent); border-width: 2px; }
-.session-main { flex: 1 1 14rem; min-width: 0; }
+.session-main { min-width: 0; }
 .session-time, .session-meta { margin: 0; font-size: 0.9375rem; }
 .session-title { margin: 0.125rem 0; font-size: 1.0625rem; }
 select { font: inherit; color: var(--fg); background: var(--surface); min-height: var(--min-target); padding: 0.5rem; border: 2px solid var(--border); border-radius: 0.5rem; }
@@ -460,9 +478,12 @@ fieldset.stack > .select-all + .check { margin-top: 0.25rem; }
 .close-x:hover { border-color: var(--accent); }
 
 /* Your week: small stat tiles side by side. */
-.recap-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; }
-.recap-stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.625rem 0.75rem; line-height: 1.3; }
-.recap-num { display: block; font-size: 1.5rem; font-weight: 800; color: var(--accent); }
+.recap-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s2); }
+@media (min-width: 22rem) { .recap-stats { grid-template-columns: repeat(3, 1fr); } }
+html[data-large-text] .recap-stats { grid-template-columns: 1fr; }
+.recap-stat { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--e1); border-radius: var(--r-md); padding: var(--s3); line-height: 1.3; font-size: var(--t-sm); }
+.recap-stat:first-child { background: var(--gold-soft); border-color: transparent; }
+.recap-num { display: block; font-family: var(--font-display); font-size: 2.25rem; font-weight: 800; line-height: 1.05; color: var(--fg); letter-spacing: -0.02em; }
 
 html[data-input='pointer'] button:focus-visible { outline: none; }
 
@@ -478,8 +499,8 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
 .doodle-pad-wrap { gap: 0.5rem; }
 .doodle-prompt { margin: 0; }
 .doodle-pad {
-  width: min(100%, 18rem); aspect-ratio: 1; display: block; touch-action: none; cursor: crosshair;
-  background: var(--surface); color: var(--fg); border: 2px solid var(--border); border-radius: 0.75rem;
+  width: min(100%, 18rem); aspect-ratio: 1; display: block; touch-action: none; cursor: crosshair; margin-inline: auto;
+  background: var(--surface); color: var(--fg); border: 2px solid var(--border); border-radius: var(--r-lg);
   user-select: none; -webkit-user-select: none;
 }
 .doodle-pad-hint { fill: var(--muted); font-size: 22px; font-weight: 600; }
@@ -550,8 +571,8 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
 /* First-run intro slides */
 .intro { min-height: calc(100dvh - 9rem); display: flex; flex-direction: column; gap: 1rem; }
 .intro-skip { display: flex; justify-content: flex-end; margin-bottom: -0.5rem; }
-.intro-art { display: flex; justify-content: center; align-items: center; min-height: 11rem; animation: intro-in 0.25s ease-out; }
-.intro-art img { max-width: 100%; max-height: 40vh; height: auto; }
+.intro-art { display: flex; justify-content: center; align-items: center; height: clamp(11rem, 36vh, 18rem); animation: intro-in 0.25s ease-out; }
+.intro-art img { max-width: 100%; max-height: 100%; height: auto; }
 .intro-swatch { display: inline-flex; padding: 0.75rem; border-radius: var(--radius); }
 .intro-pair { display: inline-flex; gap: 0.75rem; transform: rotate(-3deg); }
 .intro-energy { display: inline-flex; gap: 1.5rem; font-size: 4rem; color: var(--accent); }
@@ -589,3 +610,79 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
 .day-picker button[aria-pressed='true'] .dp-wd { color: var(--accent-fg); text-decoration: underline; text-underline-offset: 0.2em; }
 /* The meetup happening now or next: gold tint and a gold rail, the one thing on Today that leads. */
 .now-card { background: var(--gold-soft); border-left: 6px solid var(--gold); }
+
+/* Today as a timeline: start times down the left, a rail beside them, rows as cards (breathers and lunch as space). */
+.day { position: relative; gap: var(--s2); }
+.day::before {
+  content: ''; position: absolute; top: 0.5rem; bottom: 0.5rem; left: calc(3.75rem + 0.375rem); width: 2px;
+  background: var(--line); border-radius: 1px;
+}
+.tl-item { display: grid; grid-template-columns: 3.75rem 1fr; column-gap: 0.75rem; align-items: start; }
+.tl-time {
+  padding-top: 0.875rem; text-align: right; font-size: var(--t-sm); font-weight: 600; color: var(--muted);
+  font-variant-numeric: tabular-nums; line-height: 1.2;
+}
+.now-line { position: relative; list-style: none; margin: var(--s1) 0; height: 1.25rem; }
+.now-line::before {
+  content: ''; position: absolute; left: calc(3.75rem + 0.375rem - 4px); right: 0; top: 50%; height: 2px;
+  background: var(--gold); border-radius: 1px;
+}
+.now-line::after {
+  content: ''; position: absolute; left: calc(3.75rem + 0.375rem - 5px); top: calc(50% - 5px); width: 12px; height: 12px;
+  border-radius: 50%; background: var(--gold); border: 2px solid var(--primary-edge);
+}
+.now-time {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%); padding: 0 var(--s2);
+  background: var(--bg); font-size: var(--t-xs); font-weight: 800; color: var(--fg); line-height: 1.2; font-variant-numeric: tabular-nums;
+}
+.day-end { margin-top: var(--s4); }
+.change-note { margin: 0; font-weight: 600; color: var(--fg); background: var(--gold-soft); border-radius: var(--r-sm); padding: var(--s2) var(--s3); }
+
+/* Large text (set from main.tsx): the tab bar joins the page instead of covering a third of it, and the timeline
+   and rows go single-column so words get the width. */
+html[data-large-text] .tabbar { position: static; }
+html[data-large-text] main { padding-bottom: 1rem; }
+html[data-large-text] .day::before { display: none; }
+html[data-large-text] .tl-item { grid-template-columns: 1fr; }
+html[data-large-text] .tl-time { text-align: left; padding-top: 0; }
+html[data-large-text] .day-row { grid-template-columns: 1fr; }
+html[data-large-text] .day-glyph { display: none; }
+html[data-large-text] .energy-options { grid-template-columns: 1fr; }
+
+/* The pad's buttons stay centered under it; Undo and Clear keep their space while hidden. */
+.pad-actions { justify-content: center; }
+.pad-actions > [hidden] { display: inline-flex; visibility: hidden; }
+.doodle-prompt { text-align: center; }
+/* Under the drawing pad the two answers stack full width, so changing the label never moves "Not now". */
+.actions.stacked { flex-direction: column; align-items: stretch; }
+.demo-tag { font-weight: 400; color: var(--muted); }
+/* Switching between their drawing and yours turns the card over (instant with reduced motion). */
+.flip-in { animation: flip-in 0.3s ease-out; transform-origin: center; }
+@keyframes flip-in { from { transform: perspective(60rem) rotateY(90deg); opacity: 0.4; } to { transform: none; opacity: 1; } }
+.findme-word { font-family: var(--font-display); letter-spacing: -0.01em; }
+
+/* The yes moment: both drawings, tilted toward each other, and where to be. */
+.yes-card { display: flex; flex-direction: column; align-items: center; gap: var(--s3); text-align: center; background: var(--gold-soft); border-color: transparent; animation: yes-in 0.3s ease-out; }
+.yes-pair { display: inline-flex; gap: var(--s3); }
+.yes-pair > :first-child { transform: rotate(-4deg); }
+.yes-pair > :nth-child(2) { transform: rotate(4deg); }
+.yes-line { font-family: var(--font-display); font-size: var(--t-lg); font-weight: 800; margin: 0; }
+@keyframes yes-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+/* A row that just joined the day: a short gold glow, then normal. */
+.day-row.just-added { animation: just-added 1.6s ease-out; }
+@keyframes just-added { from { background: var(--gold-soft); box-shadow: 0 0 0 3px var(--gold); } }
+
+/* The connect moment. */
+.connect-moment { border-radius: var(--r-lg); padding: var(--s5) var(--s4); text-align: center; animation: yes-in 0.3s ease-out; }
+.connect-moment p { margin: 0; font-family: var(--font-display); font-size: var(--t-lg); font-weight: 800; }
+.connect-moment .demo-tag { color: inherit; opacity: 0.85; }
+/* Shared topics light up one after another (in place with reduced motion). */
+.chips.light-up .chip { animation: light-up 0.4s ease-out both; animation-delay: calc(var(--i, 0) * 60ms + 200ms); }
+@keyframes light-up { from { background: transparent; color: var(--fg); border-color: var(--border); } }
+.chip.selected.static { background: var(--gold-soft); color: var(--fg); }
+.intro-swatch .doodle-replay { display: block; }
+.intro-swatch.lg .doodle-graphic { width: 9rem; height: 9rem; }
+.intro-swatch.sm .doodle-graphic { width: 6rem; height: 6rem; }
+.intro-swatch .doodle-controls, .intro-swatch .doodle-count { display: none; }
+.truss { display: block; width: 100%; height: 1rem; color: var(--line); }
+.findme-truss { width: min(12rem, 60%); margin: 0 auto; color: currentColor; opacity: 0.5; }

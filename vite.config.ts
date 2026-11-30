@@ -56,6 +56,8 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         // App shell only for now; runtime caching comes later.
         navigateFallback: 'index.html',
+        // The display font is part of the shell, so titles look the same offline.
+        globPatterns: ['**/*.{js,css,html,woff2}'],
       },
     }),
   ],

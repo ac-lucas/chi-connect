@@ -11,6 +11,15 @@ import './styles.css';
 document.addEventListener('pointerdown', () => (document.documentElement.dataset.input = 'pointer'), { capture: true, passive: true });
 document.addEventListener('keydown', () => (document.documentElement.dataset.input = 'keyboard'), { capture: true });
 
+// Large text (200% or more in the browser or phone settings): media queries in rem don't see it, so flag it here and
+// let the stylesheet give the content more room (the tab bar scrolls with the page, rows go single-column).
+const markLargeText = () => {
+  const big = parseFloat(getComputedStyle(document.documentElement).fontSize) >= 24;
+  document.documentElement.toggleAttribute('data-large-text', big);
+};
+markLargeText();
+window.addEventListener('resize', markLargeText);
+
 window.addEventListener('vite:preloadError', (event) => {
   let reloaded = false;
   try {

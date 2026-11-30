@@ -6,7 +6,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CARD_COLORS } from '../schedule/colors';
 import { pickedDoodle } from '../schedule/doodle';
-import { DoodleGraphic } from './DoodleCard';
+import { DoodleReplay } from './DoodleCard';
 
 /**
  * Custom art for each slide, served from public/intro/ (for example 'intro/1.png'). Null shows the placeholder
@@ -14,11 +14,12 @@ import { DoodleGraphic } from './DoodleCard';
  */
 const ART: (string | null)[] = [null, null, null, null];
 
-const swatch = (i: number, children: ComponentChildren) => {
+/** A placeholder drawing on a card color that draws itself in with the pencil, like the hold-up card. */
+const swatch = (i: number, key: string, shape: string, size = 'lg') => {
   const c = CARD_COLORS[i % CARD_COLORS.length]!;
   return (
-    <span class="intro-swatch" style={{ background: c.bg, color: c.fg }}>
-      {children}
+    <span class={`intro-swatch ${size}`} style={{ background: c.bg, color: c.fg }} aria-hidden="true">
+      <DoodleReplay items={[{ doodle: pickedDoodle(key, shape), label: '' }]} fg={c.fg} bg={c.bg} />
     </span>
   );
 };
@@ -27,15 +28,15 @@ const SLIDES: { title: string; body: ComponentChildren; placeholder: ComponentCh
   {
     title: 'Drawbridge',
     body: 'Meeting people at a conference, minus the networking part.',
-    placeholder: swatch(0, <DoodleGraphic doodle={pickedDoodle('bridge', 'sun')} size="9rem" />),
+    placeholder: swatch(5, 'bridge', 'sun'),
   },
   {
     title: 'Find each other by drawing',
     body: 'Every invite comes with a prompt, like “your shoes.” You both draw it. At the meetup, hold up their drawing and look for yours.',
     placeholder: (
       <span class="intro-pair">
-        {swatch(3, <DoodleGraphic doodle={pickedDoodle('sandwich', 'heart')} size="6rem" />)}
-        {swatch(6, <DoodleGraphic doodle={pickedDoodle('pierogi', 'star')} size="6rem" />)}
+        {swatch(3, 'sandwich', 'heart', 'sm')}
+        {swatch(6, 'pierogi', 'star', 'sm')}
       </span>
     ),
   },
@@ -53,7 +54,7 @@ const SLIDES: { title: string; body: ComponentChildren; placeholder: ComponentCh
   {
     title: 'Low pressure, on purpose',
     body: 'Saying no tells nobody. There are no accounts, and your stuff stays on your phone.',
-    placeholder: swatch(5, <DoodleGraphic doodle={pickedDoodle('pickle', 'smile')} size="9rem" />),
+    placeholder: swatch(1, 'pickle', 'smile'),
   },
 ];
 
@@ -92,13 +93,12 @@ export function Intro({ hasProfile, onMakeProfile, onExplore }: { hasProfile: bo
         if (Math.abs(dx) > 50) go(dx < 0 ? at + 1 : at - 1);
       }}
     >
-      {!last && (
-        <div class="intro-skip">
-          <button type="button" class="button quiet" onClick={onExplore}>
-            Skip
-          </button>
-        </div>
-      )}
+      {/* Kept in place (just hidden) on the last slide, so the art doesn't jump up. */}
+      <div class="intro-skip" style={last ? { visibility: 'hidden' } : undefined}>
+        <button type="button" class="button quiet" onClick={onExplore} tabIndex={last ? -1 : undefined} aria-hidden={last ? 'true' : undefined}>
+          Skip
+        </button>
+      </div>
 
       <div class="intro-art" key={at}>
         {art ? <img src={art} alt="" /> : slide.placeholder}
