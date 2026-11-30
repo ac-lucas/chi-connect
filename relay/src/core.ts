@@ -142,7 +142,7 @@ async function sha256(s: string): Promise<Uint8Array> {
  * Must match homeIdFor in the app (src/relay/crypto.ts).
  */
 export async function homeIdFor(token: string): Promise<string> {
-  return b64url((await sha256(`drawbridge-home-v1:${token}`)).slice(0, 16));
+  return b64url((await sha256(`pebble-home-v1:${token}`)).slice(0, 16));
 }
 
 const randomId = () => b64url(crypto.getRandomValues(new Uint8Array(16)));

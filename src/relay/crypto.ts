@@ -20,10 +20,11 @@ export type KeyPurpose = 'hello' | 'msg';
 /**
  * A device's home ID is made from its secret home token (first 128 bits of a SHA-256), so the relay can check
  * ownership with a hash, no lookup. The ID is in every mailbox address; the token never leaves the phone except
- * to the relay. Must match homeIdFor in relay/src/core.ts.
+ * to the relay. Must match homeIdFor in relay/src/core.ts, so it keeps the relay's original "pebble" label: the
+ * deployed relay hashes with it, and changing it would mean redeploying the relay.
  */
 export async function homeIdFor(token: string): Promise<string> {
-  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`drawbridge-home-v1:${token}`)));
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`pebble-home-v1:${token}`)));
   return toBase64Url(h.slice(0, 16));
 }
 

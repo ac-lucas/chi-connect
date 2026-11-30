@@ -1,4 +1,4 @@
-# Drawbridge relay
+# Pebble relay
 
 A small message relay so two phones can reach each other when they are not side by side. It has no accounts and stores no profiles. It is built for a venue of thousands: every device has its own small relay object (its "home"), so there is no single bottleneck, and a sync is one request to one object.
 
@@ -11,7 +11,7 @@ It only ever holds:
 | Last used | the device's home | one timestamp, refreshed at most once a day | the home is deleted entirely after 45 days unused |
 | Pairing code | one of 10 code shards | six-digit code, opaque ciphertext (emptied when redeemed; the code stays reserved) | at most 2 minutes |
 
-A home's ID is the first 128 bits of SHA-256(`drawbridge-home-v1:` + the device's secret home token), base64url. The relay checks ownership by hashing the token; it never stores it. A mailbox address is `<home ID>.<mailbox ID>`: codes and messages carry addresses, never the token.
+A home's ID is the first 128 bits of SHA-256(`pebble-home-v1:` + the device's secret home token), base64url. The relay checks ownership by hashing the token; it never stores it. A mailbox address is `<home ID>.<mailbox ID>`: codes and messages carry addresses, never the token.
 
 The relay can see which mailboxes belong to one device (they live in its home, and the device asks for them together). It can't read anything in them.
 
@@ -46,6 +46,6 @@ npm install
 npx wrangler login
 npx wrangler deploy
 ```
-Then set `VITE_RELAY_URL` for the app build to the deployed URL, and add the app's origin to `ALLOWED_ORIGINS` in `wrangler.toml`.
+Then set `VITE_RELAY_URL` for the app build to the deployed URL, and add the app's origin to `ALLOWED_ORIGINS` in `wrangler.toml`. The `v2` migration in `wrangler.toml` replaces the old single relay object (its data is dropped).
 
 For a large event, use the paid Workers plan for that month (the free plan's daily request allowance won't cover thousands of phones; figures to verify).
