@@ -389,3 +389,17 @@ describe('turned-down requests', () => {
     expect(a.saved.size).toBe(0);
   });
 });
+
+describe('mailbox registration', () => {
+  it('a mailbox dropped by an out-of-date sync is registered again on the next one', async () => {
+    const relay = new SimulatedTransport();
+    const a = await Device.make(ana);
+    const b = await Device.make(sam);
+    const intro = await a.showCode(relay);
+    await relay.sync(a.home, { keep: [], ack: [] }); // a sync that started before the code existed
+    await expect(sendRequest(relay, b.home, introPayload(a.me, intro), b.me)).rejects.toThrow();
+    await a.sync(relay); // the next regular sync puts it back
+    await b.put(await sendRequest(relay, b.home, introPayload(a.me, intro), b.me));
+    expect((await a.sync(relay)).newRequests).toHaveLength(1);
+  });
+});

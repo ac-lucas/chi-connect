@@ -258,7 +258,11 @@ export async function syncOnce(t: Transport, home: Home, store: SyncStore, now =
   const pendingAcks = await store.acks();
   if (keep.length === 0 && pendingAcks.length === 0) return result;
 
-  const reply = await t.sync(home, { keep, ack: pendingAcks });
+  // Every sync also (re)registers the mailboxes in use. A mailbox registered just as another sync was on its way
+  // with an older `keep` list gets dropped by that sync; this puts it back. (The relay counts these against its
+  // per-home cap twice, so a phone with very many mailboxes sends only its codes' ones.)
+  const add = keep.length <= 400 ? keep : intros.map((i) => splitAddress(i.mailboxId).box);
+  const reply = await t.sync(home, { keep, ack: pendingAcks, add });
   result.more = reply.more;
   const handled: string[] = [];
   const knownNonces = new Set([...conns.map((c) => c.theirNonce).filter(Boolean), ...((await store.declined?.()) ?? [])]);

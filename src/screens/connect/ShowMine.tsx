@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
-import { CloseButton } from '../ui/CloseButton';
-import { fitLink } from '../connect/payload';
-import { QrCode } from '../connect/QrCode';
-import { toSharedProfile } from '../model/profile';
-import type { Intro, Profile } from '../model/types';
-import { createSixDigitCode, hasKeys, INTRO_KEEP_MS, introPayload, newIntro } from '../relay/protocol';
-import { RelayError, type Transport } from '../relay/transport';
-import { canStoreCryptoKeys, getHome, getIntros, saveIntros } from '../storage/db';
-import { splitAddress } from '../relay/address';
-import { announce } from '../ui/announce';
-import { useScreenHeading } from '../ui/useScreenHeading';
+import { fitLink } from '../../connect/payload';
+import { QrCode } from '../../connect/QrCode';
+import { toSharedProfile } from '../../model/profile';
+import type { Intro, Profile } from '../../model/types';
+import { createSixDigitCode, hasKeys, INTRO_KEEP_MS, INTRO_TTL_MS, introPayload, newIntro } from '../../relay/protocol';
+import { RelayError, type Transport } from '../../relay/transport';
+import { canStoreCryptoKeys, getHome, getIntros, saveIntros } from '../../storage/db';
+import { splitAddress } from '../../relay/address';
+import { announce } from '../../ui/announce';
 
 const REUSE_IF_MORE_THAN_MS = 2 * 60 * 60 * 1000;
 
@@ -22,10 +20,11 @@ async function currentIntro(relay: Transport, now = Date.now()): Promise<Intro> 
     const home = await getHome();
     intro = await newIntro(home, now, { exportable: !(await canStoreCryptoKeys()) });
     kept.push(intro);
-    // Register its mailbox now, so requests can arrive. Fine if offline: the next sync does it.
-    relay.register(home, [splitAddress(intro.mailboxId).box]).catch(() => {});
   }
+  // Saved before its mailbox is registered, so a sync starting now already counts it as in use.
   await saveIntros(kept.slice(-10));
+  // Register its mailbox now, so requests can arrive. Fine if offline: the next sync does it.
+  if (intro.expiresAt > now + INTRO_TTL_MS - 60_000) relay.register(await getHome(), [splitAddress(intro.mailboxId).box]).catch(() => {});
   return intro;
 }
 
@@ -38,11 +37,10 @@ async function keepCodeShare(nonce: string, share: NonNullable<Intro['codeShares
 interface Props {
   profile: Profile;
   relay: Transport;
-  onDone: () => void;
 }
 
-export function ShareCodeScreen({ profile, relay, onDone }: Props) {
-  const heading = useScreenHeading<HTMLHeadingElement>();
+/** The "Show mine" half of Connect: your QR code and six-digit code, for someone to send you a request. */
+export function ShowMine({ profile, relay }: Props) {
   const [link, setLink] = useState<string | null>(null);
   const [leftOut, setLeftOut] = useState<string[]>([]);
   const [expiresAt, setExpiresAt] = useState(0);
@@ -150,17 +148,11 @@ export function ShareCodeScreen({ profile, relay, onDone }: Props) {
   }, [link]);
 
   return (
-    <section class="stack" aria-labelledby="share-heading">
-      <CloseButton onClick={onDone} />
-      <div>
-        <h2 id="share-heading" ref={heading} tabIndex={-1}>
-          Share
-        </h2>
-        <p>They scan this or type your code to send you a request. You decide whether to say yes.</p>
-      </div>
+    <div class="stack">
+      <p>They scan this or type your code to send you a request. You decide whether to say yes.</p>
 
       <section class="card stack" aria-labelledby="six-heading">
-        <h3 id="six-heading">Your code</h3>
+        <h3 id="six-heading">Your six-digit code</h3>
         {six && sixLeft > 0 ? (
           <>
             <p class="six-code">
@@ -169,7 +161,7 @@ export function ShareCodeScreen({ profile, relay, onDone }: Props) {
               <span class="visually-hidden">Your code: {six.code.split('').join(' ')}</span>
             </p>
             <p class="hint">
-              They type it under “Enter a code”. Works once, for{' '}
+              They type it under “Use theirs”. Works once, for{' '}
               <span aria-hidden="true">
                 {mins}:{String(secs).padStart(2, '0')} more
               </span>
@@ -223,6 +215,6 @@ export function ShareCodeScreen({ profile, relay, onDone }: Props) {
       ) : (
         <p class="muted">Making your QR code…</p>
       )}
-    </section>
+    </div>
   );
 }

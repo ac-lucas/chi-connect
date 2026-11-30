@@ -31,9 +31,6 @@ interface Props {
   onOneWayCode?: (theirs: ConnectPayload) => void;
   onConnected: (connectionId: string) => void;
   onCancel: () => void;
-  /** Six-digit codes, for when a camera isn't handy (shown only with a relay). */
-  onShareCode?: () => void;
-  onEnterCode?: () => void;
 }
 
 interface Mine {
@@ -63,7 +60,7 @@ function appBase(): string {
   return location.href.split('#')[0]!;
 }
 
-export function ConnectScreen({ profile, relay, initialCode, onOneWayCode, onConnected, onCancel, onShareCode, onEnterCode }: Props) {
+export function ConnectScreen({ profile, relay, initialCode, onOneWayCode, onConnected, onCancel }: Props) {
   const heading = useScreenHeading<HTMLHeadingElement>();
   const [mine, setMine] = useState<Mine | null>(null);
   const [view, setView] = useState<'show' | 'scan'>('show');
@@ -356,24 +353,6 @@ export function ConnectScreen({ profile, relay, initialCode, onOneWayCode, onCon
             )
           )}
 
-          {(onShareCode || onEnterCode) && (
-            <section class="stack" aria-labelledby="six-digit">
-              <h3 id="six-digit">No camera handy?</h3>
-              <p class="hint">Use a six-digit code instead.</p>
-              <div class="actions">
-                {onShareCode && (
-                  <button type="button" class="button secondary" onClick={onShareCode}>
-                    Show my six-digit code
-                  </button>
-                )}
-                {onEnterCode && (
-                  <button type="button" class="button secondary" onClick={onEnterCode}>
-                    Type their code
-                  </button>
-                )}
-              </div>
-            </section>
-          )}
         </>
       )}
 

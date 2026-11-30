@@ -38,7 +38,8 @@ export interface Transport {
   /** Start taking mail in these mailboxes (box IDs in this home). */
   register(home: Home, boxes: string[]): Promise<void>;
   /** The one sync call: ack what was handled last time, keep only these mailboxes, and fetch new mail. */
-  sync(home: Home, req: { keep: string[]; ack: string[] }): Promise<SyncReply>;
+  /** `add`: mailboxes to (re)register; `keep`: every mailbox still in use (others are dropped). */
+  sync(home: Home, req: { keep: string[]; ack: string[]; add?: string[] }): Promise<SyncReply>;
   /** Leave a message at a mailbox address. */
   send(address: string, ct: string, ttlSeconds: number): Promise<void>;
   /** Store a payload under a six-digit code. Throws RelayError('taken') if the code is in use. */
@@ -112,8 +113,8 @@ export class RelayTransport implements Transport {
     const r = await this.post(`/v2/homes/${home.id}/sync`, { token: home.token, add: boxes });
     if (r.status !== 200) throw new RelayError('rejected');
   }
-  async sync(home: Home, req: { keep: string[]; ack: string[] }) {
-    const r = await this.post(`/v2/homes/${home.id}/sync`, { token: home.token, keep: req.keep, ack: req.ack });
+  async sync(home: Home, req: { keep: string[]; ack: string[]; add?: string[] }) {
+    const r = await this.post(`/v2/homes/${home.id}/sync`, { token: home.token, keep: req.keep, ack: req.ack, ...(req.add?.length ? { add: req.add } : {}) });
     if (r.status !== 200) throw new RelayError('rejected');
     return { messages: cleanInbox(r.data.messages), more: r.data.more === true };
   }
@@ -169,10 +170,11 @@ export class SimulatedTransport implements Transport {
       this.homes.set(home, h);
     }
   }
-  async sync(home: Home, req: { keep: string[]; ack: string[] }) {
+  async sync(home: Home, req: { keep: string[]; ack: string[]; add?: string[] }) {
     const h = await this.homeFor(home);
-    const keep = new Set(req.keep);
+    const keep = new Set([...req.keep, ...(req.add ?? [])]);
     for (const b of [...h.boxes]) if (!keep.has(b)) h.boxes.delete(b);
+    for (const b of req.add ?? []) h.boxes.add(b);
     h.messages = h.messages.filter((m) => !req.ack.includes(m.id) && h.boxes.has(m.box) && m.expires > this.now());
     const messages: Record<string, InboxMessage[]> = {};
     for (const m of h.messages) (messages[m.box] ??= []).push({ id: m.id, ct: m.ct, created: m.created });

@@ -8,11 +8,9 @@ interface Props {
   onConnect: () => void;
   onOpen: (id: string) => void;
   /** Present only when a relay is configured. */
-  onShare?: () => void;
-  onEnterCode?: () => void;
 }
 
-export function PeopleScreen({ connections, myTags, onConnect, onOpen, onShare, onEnterCode }: Props) {
+export function PeopleScreen({ connections, myTags, onConnect, onOpen }: Props) {
   const heading = useScreenHeading<HTMLHeadingElement>();
   const newest = (a: Connection, b: Connection) => (b.connectedAt ?? b.requestedAt ?? 0) - (a.connectedAt ?? a.requestedAt ?? 0);
   // Demo people sit in the same list as everyone else (no separate section or label).
@@ -45,21 +43,9 @@ export function PeopleScreen({ connections, myTags, onConnect, onOpen, onShare, 
       </h2>
 
       <div class="actions">
-        {onShare && onEnterCode ? (
-          <>
-            <button type="button" class="button" onClick={onShare}>
-              Share
-            </button>
-            <button type="button" class="button secondary" onClick={onEnterCode}>
-              Enter a code
-            </button>
-          </>
-        ) : (
-          // Without a relay, sharing and codes can't work: both phones scan each other instead.
-          <button type="button" class="button" onClick={onConnect}>
-            Connect
-          </button>
-        )}
+        <button type="button" class="button" onClick={onConnect}>
+          Connect
+        </button>
       </div>
 
       {requests.length > 0 && (

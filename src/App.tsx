@@ -4,7 +4,7 @@ import type { ConnectPayload } from './connect/payload';
 import { relayFromEnv } from './relay/transport';
 import { createProfile, draftFromProfile, emptyDraft, updateProfile, type ProfileDraft } from './model/profile';
 import type { Profile } from './model/types';
-import { EnterCodeScreen } from './screens/EnterCodeScreen';
+import type { ConnectTab } from './screens/connect/ConnectHub';
 import { RequestScreen } from './screens/RequestScreen';
 import { MeScreen } from './screens/MeScreen';
 import { Intro } from './screens/Intro';
@@ -30,32 +30,29 @@ type Screen =
   /** Making your profile, opened when something needs it (connecting, inviting, saying yes). */
   | { kind: 'setup'; reason: string }
   | { kind: 'edit' }
-  | { kind: 'connect'; code?: string; from?: 'today' }
-  | { kind: 'share'; from?: 'today' }
+  /** Connect: the one screen for QR codes, six-digit codes and links. `code` came in through a link. */
+  | { kind: 'connect'; code?: string; from?: 'today'; tab?: ConnectTab }
   | { kind: 'sessions'; day: number }
   | { kind: 'invite'; draft: InviteDraft }
   | { kind: 'catchup' }
   | { kind: 'recap' }
-  | { kind: 'enter-code'; from?: 'today' }
   | { kind: 'request'; theirs: ConnectPayload }
   | { kind: 'person'; id: string; justConnected?: boolean };
 
 // The two screens that draw and read QR codes load on demand: the QR libraries are about 40% of the app's
 // JavaScript and most opens never need them. They're still precached, so they work offline.
 const ConnectScreen = lazy(() => import('./screens/ConnectScreen').then((m) => ({ default: m.ConnectScreen })));
-const ShareCodeScreen = lazy(() => import('./screens/ShareCodeScreen').then((m) => ({ default: m.ShareCodeScreen })));
+const ConnectHub = lazy(() => import('./screens/connect/ConnectHub').then((m) => ({ default: m.ConnectHub })));
 
 /** Page titles per screen (WCAG 2.4.2), so tabs, history and screen readers say where you are. */
 const SCREEN_TITLES: Record<Exclude<Screen['kind'], 'tabs'>, string> = {
   setup: 'Set up',
   edit: 'Edit profile',
   connect: 'Connect',
-  share: 'Share',
   sessions: 'Add sessions',
   invite: 'Invite someone',
   catchup: 'Catch up later',
   recap: 'Your week',
-  'enter-code': 'Enter a code',
   request: 'Connect',
   person: 'Person',
 };
@@ -280,7 +277,22 @@ export function App() {
     body = (
       <ProfileEditor mode="edit" initial={draftFromProfile(profile)} onSave={handleUpdate} onCancel={() => setScreen({ kind: 'tabs' })} />
     );
+  } else if (profile && screen.kind === 'connect' && relay && !screen.code) {
+    body = (
+      <ConnectHub
+        profile={profile}
+        relay={relay}
+        initialTab={screen.tab}
+        onFound={(theirs) => setScreen({ kind: 'request', theirs })}
+        onSent={(id) => {
+          setTab('people');
+          setScreen({ kind: 'person', id });
+        }}
+        onClose={() => backFrom(screen.from)}
+      />
+    );
   } else if (profile && screen.kind === 'connect') {
+    // A code that came in through a link, or a build with no relay: both phones scan each other.
     body = (
       <ConnectScreen
         profile={profile}
@@ -288,27 +300,10 @@ export function App() {
         initialCode={screen.code}
         onOneWayCode={relay ? (theirs) => setScreen({ kind: 'request', theirs }) : undefined}
         onCancel={() => backFrom(screen.from)}
-        onShareCode={relay ? () => setScreen({ kind: 'share', from: screen.from }) : undefined}
-        onEnterCode={relay ? () => setScreen({ kind: 'enter-code', from: screen.from }) : undefined}
         onConnected={(id) => {
           setTab('people');
           setScreen({ kind: 'person', id, justConnected: true });
         }}
-      />
-    );
-  } else if (profile && screen.kind === 'share' && relay) {
-    body = <ShareCodeScreen profile={profile} relay={relay} onDone={() => backFrom(screen.from)} />;
-  } else if (profile && screen.kind === 'enter-code' && relay) {
-    body = (
-      <EnterCodeScreen
-        relay={relay}
-        profile={profile}
-        onFound={(theirs) => setScreen({ kind: 'request', theirs })}
-        onSent={(id) => {
-          setTab('people');
-          setScreen({ kind: 'person', id });
-        }}
-        onCancel={() => backFrom(screen.from)}
       />
     );
   } else if (profile && screen.kind === 'request' && relay) {
@@ -398,8 +393,6 @@ export function App() {
         myTags={profile.tags}
         onConnect={() => setScreen({ kind: 'connect' })}
         onOpen={(id) => setScreen({ kind: 'person', id })}
-        onShare={relay ? () => setScreen({ kind: 'share' }) : undefined}
-        onEnterCode={relay ? () => setScreen({ kind: 'enter-code' }) : undefined}
       />
     );
   } else if (profile) {
