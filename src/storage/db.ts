@@ -13,8 +13,6 @@ export interface Settings {
   /** Energy picked per day, by day key (YYYY-MM-DD). */
   energyDays: import('../schedule/energy').EnergyDays;
   persistRequested: boolean;
-  /** The first-timer tips card was dismissed. */
-  firstTimeTipsSeen: boolean;
   demoSeeded: boolean;
   demoScheduleSeeded: boolean;
   /** This device's home on the relay (its secret token stays here). */

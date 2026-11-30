@@ -66,7 +66,7 @@ export function EnergyPicker({ day, isToday, level, set, name, now }: Props) {
         <p>
           <span aria-hidden="true">{ENERGY[level].glyph} </span>
           {whose}: <strong>{ENERGY[level].label}</strong>
-          {!set && <span class="muted"> (not picked yet)</span>}
+          {!set && <span class="muted"> (suggested)</span>}
         </p>
         <button type="button" class="button quiet" ref={changeBtn} aria-label={`${set ? 'Change' : 'Pick'} ${isToday ? 'today’s energy' : `energy for ${dayLabel(day, 'long')}`}`} onClick={open}>
           {set ? 'Change' : 'Pick'}

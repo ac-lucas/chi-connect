@@ -1,7 +1,7 @@
 // One row of the day plan with its actions. Changes are written to storage; the screen reloads by itself.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Connection, Invite, ScheduleItem } from '../../model/types';
-import { clockTime as clock, timeRange, timeRangeSpoken } from '../../program/program';
+import { clockTime as clock, dayKey, timeRange, timeRangeSpoken } from '../../program/program';
 import type { PlannedBreak } from '../../schedule/breaks';
 import { cancelInvite, declineInvite, inviteTitle } from '../../schedule/invites';
 import { alsoGoing, namesList } from '../../schedule/overlap';
@@ -23,8 +23,16 @@ interface Props {
   /** Invite more people to the meetup merged into a session (your own), or start one (theirs). */
   onInviteMore: (session: ScheduleItem, invite: Invite) => void;
   onShowShape: (invite: Invite, context: string) => void;
-  /** Hold up this session's open-to-meet drawing. */
-  onOpenToMeet: (session: ScheduleItem) => void;
+  /** Hold up the open-to-meet drawing for a session or a lunch (`key` is what everyone there shares). */
+  onOpenToMeet: (key: string, title: string) => void;
+  /** Invite more people to a meetup you sent (a lunch, a break, sitting together). */
+  onInviteMoreTo: (invite: Invite) => void;
+  /** Only one row is open at a time (its Remove, Skip, Leave): the screen keeps which. */
+  open: boolean;
+  onToggle: () => void;
+  /** Swiped open on a touch screen: 'left' shows the trash, 'right' shows invite. */
+  swiped: 'left' | 'right' | null;
+  onSwipe: (side: 'left' | 'right' | null) => void;
   /** Just added (an invite you sent): marked for a moment. */
   highlighted?: boolean;
   /** For protected time: a saved session it overlaps. */
@@ -63,21 +71,87 @@ async function leaveOrCancel(r: InviteRow, relay: Transport | null) {
   }
 }
 
-export function DayRow({ r, now, connections, nameOf, relay, onInviteFromSession, onInviteFromBreak, onInviteMore, onShowShape, onOpenToMeet, highlighted, clashWith }: Props) {
+export function DayRow(props: Props) {
+  const { r, now, connections, nameOf, relay, onInviteFromSession, onInviteFromBreak, onInviteMore, onShowShape, onOpenToMeet, onInviteMoreTo, highlighted, clashWith, open, onToggle, swiped, onSwipe } = props;
   const going = r.kind === 'session' ? alsoGoing(r.item.programSessionId, connections) : [];
   const past = rowEnd(r) <= now;
   const canInvite = rowEnd(r) > now + MIN_INVITE_MS;
   const m = meetupOf(r);
   const inv = m?.invite;
   const merged = r.kind === 'session' && !!m;
-  /** Row actions (Invite, Remove, Skip, Leave) stay out of sight until the row is tapped. Holding up the drawing doesn't. */
-  const [open, setOpen] = useState(false);
+  const mine = !!inv?.outgoing && inv.status !== 'canceled';
   const actionsId = `actions-${rowKey(r)}`;
   const toggleFromRow = (e: MouseEvent) => {
     // A tap anywhere on the row opens it, except on its own buttons and links.
     if ((e.target as HTMLElement).closest('button, a, input, label')) return;
-    setOpen((o) => !o);
+    if (swiped) return onSwipe(null);
+    onToggle();
   };
+
+  // Invite: a session or break turns into a meetup; a meetup you sent gets more people.
+  const invite: (() => void) | null = !canInvite
+    ? null
+    : r.kind === 'session' && !merged
+      ? () => onInviteFromSession(r.item)
+      : r.kind === 'session' && merged && inv
+        ? () => onInviteMore(r.item, inv)
+        : r.kind === 'break'
+          ? () => onInviteFromBreak(r.brk)
+          : r.kind === 'invite' && mine && inv
+            ? () => onInviteMoreTo(inv)
+            : null;
+  const inviteLabel = r.kind === 'break' && r.brk.kind === 'meal' ? 'Invite someone to lunch' : (merged || r.kind === 'invite') ? 'Invite more' : 'Invite';
+  // Trash: what a swipe to the left does. Anything that tells other people (calling off) opens the row to confirm.
+  const trash: { label: string; run: () => void } | null =
+    r.kind === 'session' && !merged
+      ? { label: 'Remove', run: () => void keepingFocus(() => removeItem(r.item)) }
+      : r.kind === 'protected'
+        ? { label: 'Remove', run: () => void keepingFocus(() => removeItem(r.item)) }
+        : r.kind === 'break' && !past
+          ? { label: 'Skip', run: () => void keepingFocus(() => skip(r.brk)) }
+          : r.kind === 'invite' && m && !mine
+            ? { label: 'Leave', run: () => void keepingFocus(() => leaveOrCancel(m, relay)) }
+            : merged || (r.kind === 'invite' && mine)
+              ? { label: merged ? 'Remove' : 'Call off', run: () => (open ? undefined : onToggle()) }
+              : null;
+  // Open to meet at a session, and at lunch (a planned lunch or a lunch meetup: more people are welcome either way).
+  const meetKey =
+    r.kind === 'session'
+      ? (r.item.programSessionId ?? r.item.id)
+      : r.kind === 'break' && r.brk.kind === 'meal'
+        ? `lunch:${dayKey(r.brk.start)}`
+        : r.kind === 'invite' && inv?.kind === 'meal'
+          ? `lunch:${dayKey(inv.start)}`
+          : null;
+  const meetTitle = r.kind === 'session' ? r.item.title : 'lunch';
+
+  // Swipe on touch screens: left for the trash, right for invite. Vertical scrolling is left alone.
+  const touch = useRef<{ x: number; y: number; dx: number; horizontal: boolean | null } | null>(null);
+  const [drag, setDrag] = useState(0);
+  const onTouchStart = (e: TouchEvent) => {
+    const t = e.touches[0];
+    if (t) touch.current = { x: t.clientX, y: t.clientY, dx: 0, horizontal: null };
+  };
+  const onTouchMove = (e: TouchEvent) => {
+    const s0 = touch.current;
+    const t = e.touches[0];
+    if (!s0 || !t) return;
+    const dx = t.clientX - s0.x;
+    const dy = t.clientY - s0.y;
+    if (s0.horizontal === null && Math.hypot(dx, dy) > 10) s0.horizontal = Math.abs(dx) > Math.abs(dy);
+    if (!s0.horizontal) return;
+    const d = (dx < 0 && !trash) || (dx > 0 && !invite) ? 0 : Math.max(-110, Math.min(110, dx));
+    s0.dx = d;
+    setDrag(d);
+  };
+  const onTouchEnd = () => {
+    const t = touch.current;
+    if (t?.horizontal) onSwipe(t.dx < -60 ? 'left' : t.dx > 60 ? 'right' : null);
+    touch.current = null;
+    setDrag(0);
+  };
+  const shift = drag !== 0 ? drag : swiped === 'left' ? -96 : swiped === 'right' ? 96 : 0;
+
   const meetupMeta = m
       ? [
           merged && inv
@@ -100,7 +174,26 @@ export function DayRow({ r, now, connections, nameOf, relay, onInviteFromSession
           .join(' · ')
       : '';
   return (
-    <li class={`day-row ${rowClass(r)}${merged ? ' is-social' : ''}${past ? ' is-past' : ''}${highlighted ? ' just-added' : ''}${open ? ' is-open' : ''}`} onClick={toggleFromRow}>
+    <li
+      class={`day-row ${rowClass(r)}${merged ? ' is-social' : ''}${past ? ' is-past' : ''}${highlighted ? ' just-added' : ''}${open ? ' is-open' : ''}${drag ? ' dragging' : ''}`}
+      style={{ '--drag': `${shift}px` }}
+      onClick={toggleFromRow}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchEnd}
+    >
+      {/* Revealed by a swipe. Pointer-only extras: every action here is also a button in the row. */}
+      {swiped === 'right' && invite && (
+        <button type="button" class="swipe-action add" tabIndex={-1} aria-hidden="true" onClick={() => { onSwipe(null); invite(); }}>
+          <span class="swipe-icon">+</span> Invite
+        </button>
+      )}
+      {swiped === 'left' && trash && (
+        <button type="button" class="swipe-action danger" tabIndex={-1} aria-hidden="true" onClick={() => { onSwipe(null); trash.run(); }}>
+          <span class="swipe-icon">🗑</span> {trash.label}
+        </button>
+      )}
       <span class="day-glyph" aria-hidden="true">
         {rowGlyph(r)}
       </span>
@@ -113,7 +206,7 @@ export function DayRow({ r, now, connections, nameOf, relay, onInviteFromSession
           {highlighted && <span class="day-kind"> · Just added</span>}
         </p>
         <p class="day-title">
-          <button type="button" class="row-toggle" aria-expanded={open} aria-controls={actionsId} onClick={() => setOpen((o) => !o)}>
+          <button type="button" class="row-toggle" aria-expanded={open} aria-controls={actionsId} onClick={() => { onSwipe(null); onToggle(); }}>
             {r.kind === 'invite' && r.invite ? inviteTitle(r.invite, r.invite.acceptedIds.map(nameOf)) : rowTitle(r)}
             <span class="row-chevron" aria-hidden="true">
               {open ? '▴' : '▾'}
@@ -147,56 +240,37 @@ export function DayRow({ r, now, connections, nameOf, relay, onInviteFromSession
         {r.kind === 'protected' && clashWith && <p class="hint">Heads-up: this is during {clashWith}.</p>}
       </div>
       <div class="day-actions" id={actionsId}>
-        {/* Meeting someone new: in sight on every session that hasn't ended. */}
-        {r.kind === 'session' && !past && (
-          <button type="button" class="button secondary" aria-label={`Open to meet at ${r.item.title}`} onClick={() => onOpenToMeet(r.item)}>
+        {/* Always in sight while there's time: inviting someone and meeting someone new are the point. */}
+        {invite && (
+          <button
+            type="button"
+            class="button secondary"
+            aria-label={`${inviteLabel} ${r.kind === 'break' ? `to your ${r.brk.kind === 'meal' ? 'lunch' : 'breather'} at ${clock(r.brk.start)}` : `to ${r.kind === 'invite' ? r.item.title : (r as { item: ScheduleItem }).item.title}`}`}
+            onClick={invite}
+          >
+            {inviteLabel}
+          </button>
+        )}
+        {meetKey && !past && (
+          <button type="button" class="button secondary" aria-label={`Open to meet at ${meetTitle}`} onClick={() => onOpenToMeet(meetKey, meetTitle)}>
             Open to meet
           </button>
         )}
-        {r.kind === 'session' && merged && m && (
-          <MergedActions session={r.item} meetup={m} relay={relay} onShowShape={onShowShape} canInvite={canInvite} onInviteMore={onInviteMore} open={open} />
-        )}
+        {r.kind === 'session' && merged && m && <MergedActions session={r.item} meetup={m} relay={relay} onShowShape={onShowShape} open={open} />}
         {open && r.kind === 'session' && !merged && (
-          <>
-            {/* Stays in place once it's too late, just switched off, so the row doesn't change shape. */}
-            <button
-              type="button"
-              class="button quiet"
-              disabled={!canInvite}
-              aria-label={canInvite ? `Invite someone to ${r.item.title}` : `Invite someone to ${r.item.title} (too late now)`}
-              onClick={() => onInviteFromSession(r.item)}
-            >
-              Invite
-            </button>
-            <button type="button" class="button quiet" aria-label={`Remove ${r.item.title}`} onClick={() => void keepingFocus(() => removeItem(r.item))}>
-              Remove
-            </button>
-          </>
+          <button type="button" class="button quiet" aria-label={`Remove ${r.item.title}`} onClick={() => void keepingFocus(() => removeItem(r.item))}>
+            Remove
+          </button>
         )}
         {open && r.kind === 'protected' && (
           <button type="button" class="button quiet" aria-label={`Remove ${r.item.title} at ${clock(r.item.start)}`} onClick={() => void keepingFocus(() => removeItem(r.item))}>
             Remove
           </button>
         )}
-        {r.kind === 'break' && (
-          <>
-            {/* Always in sight while there's time: turning a break into a meetup is the point of the app. */}
-            {canInvite && (
-              <button
-                type="button"
-                class="button secondary"
-                aria-label={`Invite someone to your ${r.brk.kind === 'meal' ? 'lunch' : 'breather'} at ${clock(r.brk.start)}`}
-                onClick={() => onInviteFromBreak(r.brk)}
-              >
-                {r.brk.kind === 'meal' ? 'Invite someone to lunch' : 'Invite someone'}
-              </button>
-            )}
-            {open && !past && (
-              <button type="button" class="button quiet" aria-label={`Skip ${r.brk.kind === 'meal' ? 'lunch' : 'breather'} at ${clock(r.brk.start)}`} onClick={() => void keepingFocus(() => skip(r.brk))}>
-                Skip
-              </button>
-            )}
-          </>
+        {open && r.kind === 'break' && !past && (
+          <button type="button" class="button quiet" aria-label={`Skip ${r.brk.kind === 'meal' ? 'lunch' : 'breather'} at ${clock(r.brk.start)}`} onClick={() => void keepingFocus(() => skip(r.brk))}>
+            Skip
+          </button>
         )}
         {r.kind === 'invite' && m && <MeetupActions r={m} relay={relay} onShowShape={onShowShape} open={open} />}
       </div>
@@ -271,8 +345,6 @@ function MergedActions({
   meetup,
   relay,
   onShowShape,
-  canInvite,
-  onInviteMore,
   open,
 }: {
   open: boolean;
@@ -280,8 +352,6 @@ function MergedActions({
   meetup: InviteRow;
   relay: Transport | null;
   onShowShape: Props['onShowShape'];
-  canInvite: boolean;
-  onInviteMore: Props['onInviteMore'];
 }) {
   const [confirming, setConfirming] = useState(false);
   const confirmBtn = useRef<HTMLButtonElement>(null);
@@ -302,17 +372,6 @@ function MergedActions({
           onClick={() => onShowShape(inv!, meetupContext(meetup.item, inv!))}
         >
           {holdUpLabel(inv!)}
-        </button>
-      )}
-      {open && (
-        <button
-          type="button"
-          class="button quiet"
-          disabled={!canInvite}
-          aria-label={`Invite more people to ${session.title}${canInvite ? '' : ' (too late now)'}`}
-          onClick={() => onInviteMore(session, inv!)}
-        >
-          Invite
         </button>
       )}
       {!open ? null : confirming ? (

@@ -32,6 +32,9 @@ const labelOf = (id: string) => KNOWN_TAGS.find((t) => t.id === id)?.label ?? id
  * "Near" = its topics often appear alongside yours in this program. Sessions on your own topics, or ones
  * you saved or skipped, are left out. Returns the best one, or null.
  */
+/** Things on the program that aren't sessions you can just walk into. */
+const NOT_A_DETOUR = /invitation only|invite only|by invitation|lunch|breakfast|dinner|reception|registration|coffee break|committee|meeting|closed/i;
+
 export function pickWildcard(
   p: Program,
   gaps: Gap[],
@@ -48,8 +51,10 @@ export function pickWildcard(
   }
   let best: { session: ProgramSession; gap: Gap; near: string | null; score: number } | null = null;
   for (const s of p.sessions) {
-    if (exclude.has(s.id) || s.topics.length === 0 || s.topics.some((t) => mine.has(t))) continue;
-    const gap = gaps.find((g) => s.start >= g.start + 5 * MIN && s.end <= g.end - 5 * MIN);
+    // Sessions with no known topics still count (ranked after ones near your interests): a detour is a detour.
+    if (exclude.has(s.id) || s.topics.some((t) => mine.has(t)) || NOT_A_DETOUR.test(s.title)) continue;
+    // Back to back is fine: sessions in the same building often end as the next one starts.
+    const gap = gaps.find((g) => s.start >= g.start && s.end <= g.end);
     if (!gap) continue;
     const near = s.topics.reduce<{ t: string | null; n: number }>((acc, t) => ((nearness.get(t) ?? 0) > acc.n ? { t, n: nearness.get(t)! } : acc), { t: null, n: 0 });
     const score = near.n * 10 - (s.start - gap.start) / (15 * MIN); // nearer topics first, then sooner

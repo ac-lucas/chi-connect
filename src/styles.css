@@ -469,3 +469,22 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
   }
 }
 .findme-picked { margin: 0; font-size: 1rem; font-weight: 600; opacity: 0.9; }
+
+/* Swipe a day row on a touch screen: left shows the trash, right shows invite. The buttons in the row do the same. */
+.day-row { position: relative; overflow: hidden; touch-action: pan-y; }
+.day-row > :not(.swipe-action) { transform: translateX(var(--drag, 0px)); transition: transform 0.15s ease-out; }
+.day-row.dragging > :not(.swipe-action) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .day-row > :not(.swipe-action) { transition: none; } }
+.swipe-action {
+  position: absolute; top: 0; bottom: 0; width: 88px; border: 0; font: inherit; font-weight: 700;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; cursor: pointer;
+}
+.swipe-action.danger { right: 0; background: var(--danger); color: var(--surface); }
+.swipe-action.add { left: 0; background: var(--accent); color: var(--surface); }
+.swipe-icon { font-size: 1.4rem; line-height: 1; }
+
+/* Profile form: Save floats at the bottom of the screen while you scroll. */
+.sticky-save {
+  position: sticky; bottom: 0; z-index: 2; margin-inline: -1rem; padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  background: var(--bg); border-top: 1px solid var(--border);
+}

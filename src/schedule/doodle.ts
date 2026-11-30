@@ -233,6 +233,15 @@ export function generateDoodle(seed: string): Doodle {
 // what it is ("a bridge and a star") with nothing extra sent. 10 drawings × 25 shapes = 250 to tell apart.
 const arc = (n: number, x0: number, x1: number, base: number, rise: number): Local => curve(n, (t) => [x0 + (x1 - x0) * t, base - rise * Math.sin(Math.PI * t)]);
 
+const dinoRight = (): Local[] => [
+      curve(28, (t) => [-1 + 1.4 * t, 0.35 - 0.05 * t - 0.6 * Math.sin(Math.PI * t)]),
+      poly([-0.45, 0.3], [0.4, 0.3]),
+      poly([0.22, 0.05], [0.68, -0.68]),
+      poly([0.4, 0.3], [0.86, -0.6]),
+      curve(14, (t) => [0.8 + 0.13 * Math.cos(t * TAU), -0.74 + 0.1 * Math.sin(t * TAU)]),
+      ...[-0.3, -0.05, 0.15, 0.35].map((x): Local => [[x, 0.3], [x, 0.75]]),
+    ];
+
 const PICKED: Record<string, { name: string; draw: () => Local[] }> = {
   bridge: {
     name: 'a bridge',
@@ -270,10 +279,6 @@ const PICKED: Record<string, { name: string; draw: () => Local[] }> = {
       }),
     ],
   },
-  chair: {
-    name: 'a parking chair',
-    draw: () => [poly([-0.4, -0.9], [-0.4, 0.9]), poly([-0.4, 0.05], [0.5, 0.05], [0.5, 0.9]), poly([-0.4, -0.45], [0.2, -0.45])],
-  },
   skyline: {
     name: 'a skyline',
     draw: () => [
@@ -289,13 +294,35 @@ const PICKED: Record<string, { name: string; draw: () => Local[] }> = {
       ...[-0.6, -0.3, 0, 0.3, 0.6].map((x, i): Local => [[x - 0.05 + i * 0.02, -0.1], [x + 0.05, 0.35]]),
     ],
   },
-  beam: {
-    name: 'a steel beam',
-    draw: () => [poly([-0.8, -0.8], [0.8, -0.8]), poly([-0.8, 0.8], [0.8, 0.8]), poly([0, -0.8], [0, 0.8]), poly([-0.8, -0.8], [-0.8, -0.6]), poly([0.8, 0.8], [0.8, 0.6])],
+  fountain: {
+    name: 'the Point fountain',
+    draw: () => [
+      curve(24, (t) => [0.9 * Math.cos(t * TAU), 0.75 + 0.14 * Math.sin(t * TAU)]),
+      poly([0, 0.68], [0, -0.95]),
+      curve(14, (t) => [-0.62 * t, -0.95 + 1.05 * t * t]),
+      curve(14, (t) => [0.62 * t, -0.95 + 1.05 * t * t]),
+      [[-0.68, 0.3]],
+      [[0.68, 0.3]],
+      [[-0.45, 0.5]],
+      [[0.45, 0.5]],
+    ],
   },
-  steps: {
-    name: 'city steps',
-    draw: () => [poly([-1, 0.9], [-1, 0.5], [-0.6, 0.5], [-0.6, 0.1], [-0.2, 0.1], [-0.2, -0.3], [0.2, -0.3], [0.2, -0.7], [0.6, -0.7]), poly([-0.9, 0.05], [0.7, -1])],
+  trolley: {
+    name: 'a trolley',
+    draw: () => [
+      poly([-0.9, 0.45], [-0.9, -0.35], [0.9, -0.35], [0.9, 0.45], [-0.9, 0.45]),
+      poly([-0.7, -0.15], [-0.7, 0.15], [-0.25, 0.15], [-0.25, -0.15], [-0.7, -0.15]),
+      poly([0.25, -0.15], [0.25, 0.15], [0.7, 0.15], [0.7, -0.15], [0.25, -0.15]),
+      poly([0, -0.35], [0, -0.85]),
+      poly([-1, 0.8], [1, 0.8]),
+      curve(14, (t) => [-0.5 + 0.12 * Math.cos(t * TAU), 0.6 + 0.12 * Math.sin(t * TAU)]),
+      curve(14, (t) => [0.5 + 0.12 * Math.cos(t * TAU), 0.6 + 0.12 * Math.sin(t * TAU)]),
+    ],
+  },
+  dino: {
+    name: 'a dinosaur',
+    // Faces left, so its head stays clear of the small shape in the top right.
+    draw: () => dinoRight().map((line) => line.map(([x, y]): [number, number] => [-x, y])),
   },
   pickle: {
     name: 'a pickle',

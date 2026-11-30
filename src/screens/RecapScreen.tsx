@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Program } from '../program/types';
-import { nextDay, startOfDay } from '../program/program';
+import { nextDay, programDays, startOfDay } from '../program/program';
 import { busyFrom, planDay } from '../schedule/breaks';
-import { energyForDay } from '../schedule/energy';
+import { energyForDay, startingEnergy } from '../schedule/energy';
 import { buildRecap, recapText, type Recap } from '../schedule/recap';
 import { getSetting, listAllNotes, listAllSchedule, listCatchUp, listConnections, listFollowUps, listInvites, putFollowUp } from '../storage/db';
 import type { Connection, FollowUp } from '../model/types';
@@ -31,7 +31,7 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
       let breathers = 0;
       for (const d of days) {
         const busy = busyFrom(items.filter((i) => i.start >= d && i.start < nextDay(d)), mealInvites);
-        breathers += planDay(busy, d, energyForDay(energyDays, legacy, d).level, undefined, skipped).breaks.filter((b) => b.end < Date.now()).length;
+        breathers += planDay(busy, d, energyForDay(energyDays, legacy, d, startingEnergy(Math.max(0, programDays(program).indexOf(d)))).level, undefined, skipped).breaks.filter((b) => b.end < Date.now()).length;
       }
       setRecap(buildRecap(program, items, invites, await listConnections(), await listCatchUp(), breathers));
     })();

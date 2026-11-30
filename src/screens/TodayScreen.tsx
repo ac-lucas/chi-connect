@@ -6,7 +6,7 @@ import type { Invite, ScheduleItem } from '../model/types';
 import { clockTime as clock, dayLabel, nextDay, programDays, startOfDay, timeRangeSpoken } from '../program/program';
 import type { Program } from '../program/types';
 import { busyFrom, planDay, type PlannedBreak } from '../schedule/breaks';
-import { energyForDay } from '../schedule/energy';
+import { energyForDay, startingEnergy } from '../schedule/energy';
 import { holdsInvites, inviteTitle } from '../schedule/invites';
 import type { Transport } from '../relay/transport';
 import { dismiss, getSetting, putScheduleItem, setSetting } from '../storage/db';
@@ -21,7 +21,6 @@ import { DoodleBadge, MeetupDoodleView, myDoodleOf } from './DoodleCard';
 import { SuggestionsPanel } from './SuggestionsPanel';
 import { DayRow } from './today/DayRow';
 import { EnergyPicker } from './today/EnergyPicker';
-import { FirstTimeCard } from './today/FirstTimeCard';
 import { HeadsUpCard } from './today/HeadsUpCard';
 import { ProtectForm } from './today/ProtectForm';
 import { buildRows, isOnMeetup, meetupContext, meetupOf, PROTECT_LABELS, rowKey, type InviteRow } from './today/rows';
@@ -77,11 +76,14 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
   };
   const [shapeFor, setShapeFor] = useState<{ id: string; context: string } | null>(null);
   const [openFor, setOpenFor] = useState<{ key: string; title: string } | null>(null);
+  /** One row open at a time, and one swiped open at a time. */
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const [swipedRow, setSwipedRow] = useState<{ key: string; side: 'left' | 'right' } | null>(null);
   /** Read live, so a yes that arrives while it's up joins the drawings. */
   const shapeInvite = shapeFor ? invites.find((i) => i.id === shapeFor.id) : undefined;
 
   // Each day has its own energy, so a judge (or anyone) can plan an easy last day and a big day two.
-  const { level: dayLevel, set: energySet } = energyForDay(energyDays, energy, day);
+  const { level: dayLevel, set: energySet } = energyForDay(energyDays, energy, day, startingEnergy(Math.max(0, days.indexOf(day))));
   /** Not over yet: today, or a day ahead. Breaks, suggestions and simulated invites only make sense here. */
   const upcoming = nextDay(day) > now;
   const dayItems = useMemo(() => items.filter((i) => i.start >= day && i.start < nextDay(day)), [items, day]);
@@ -141,6 +143,11 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
     onInvite({ kinds: ['sit-together'], start: inv.start, end: inv.end, sessionId: s.programSessionId, sessionTitle: s.title, room: s.place, addTo: inv.id, already: inv.recipientIds });
   }
 
+  // Any meetup you sent can take more people: same invite, same drawings.
+  function inviteMoreTo(inv: Invite) {
+    onInvite({ kinds: [inv.kind], start: inv.start, end: inv.end, sessionId: inv.programSessionId, sessionTitle: inv.sessionTitle, addTo: inv.id, already: inv.recipientIds });
+  }
+
   async function addProtected(kind: 'recharge' | 'off', from: number, minutes: number) {
     await putScheduleItem({
       id: `protect-${kind}-${from}`, // the same block twice (a double tap) overwrites instead of duplicating
@@ -190,8 +197,6 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
       </div>
 
       {upcoming && <EnergyPicker key={day} day={day} isToday={day === today} level={dayLevel} set={energySet} name={name} now={now} />}
-
-      <FirstTimeCard firstTimer={myTopics.includes('first-time')} />
 
       {days.length > 1 && (
         <div class="segmented" role="group" aria-label="Day">
@@ -298,7 +303,12 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
                 onInviteFromBreak={inviteFromBreak}
                 onInviteMore={inviteMore}
                 onShowShape={(inv, context) => setShapeFor({ id: inv.id, context })}
-                onOpenToMeet={(s) => setOpenFor({ key: s.programSessionId ?? s.id, title: s.title })}
+                onOpenToMeet={(key, title) => setOpenFor({ key, title })}
+                onInviteMoreTo={inviteMoreTo}
+                open={openRow === rowKey(r)}
+                onToggle={() => setOpenRow((k) => (k === rowKey(r) ? null : rowKey(r)))}
+                swiped={swipedRow?.key === rowKey(r) ? swipedRow.side : null}
+                onSwipe={(side) => setSwipedRow(side ? { key: rowKey(r), side } : null)}
                 highlighted={!!highlight && meetupOf(r)?.invite?.id === highlight}
                 clashWith={
                   r.kind === 'protected' ? dayItems.find((i) => i.type === 'session' && i.start < r.item.end && i.end > r.item.start)?.title : undefined

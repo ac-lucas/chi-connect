@@ -66,12 +66,25 @@ const isLevel = (v: unknown): v is EnergyLevel => typeof v === 'string' && (ENER
  * A day's level: what was picked for that day, else (for today only) the older single "today" setting, else the
  * default. `set` says whether someone chose it, so the picker knows to ask.
  */
-export function energyForDay(days: EnergyDays | undefined, legacy: EnergySetting | undefined, day: number): { level: EnergyLevel; set: boolean } {
+export function energyForDay(
+  days: EnergyDays | undefined,
+  legacy: EnergySetting | undefined,
+  day: number,
+  fallback: EnergyLevel = DEFAULT_ENERGY,
+): { level: EnergyLevel; set: boolean } {
   const picked = days?.[dayKey(day)];
   if (isLevel(picked)) return { level: picked, set: true };
   if (legacy && dayKey(legacy.setAt) === dayKey(day) && isLevel(legacy.level)) return { level: legacy.level, set: true };
-  return { level: DEFAULT_ENERGY, set: false };
+  return { level: fallback, set: false };
 }
+
+/**
+ * Before anyone picks, each day of the program starts on a different level, so trying the app shows all three:
+ * day one Up for it, day two Steady (longer breathers, fewer suggestions), day three Charged (shorter breathers,
+ * more suggestions, room for a wildcard session), then round again.
+ */
+const DAY_PATTERN: EnergyLevel[] = ['up-for-it', 'steady', 'charged'];
+export const startingEnergy = (dayIndex: number): EnergyLevel => DAY_PATTERN[((dayIndex % 3) + 3) % 3]!;
 
 /** The map with `day` set to `level`, trimmed to the most recent MAX_ENERGY_DAYS days. */
 export function withEnergy(days: EnergyDays | undefined, day: number, level: EnergyLevel): EnergyDays {

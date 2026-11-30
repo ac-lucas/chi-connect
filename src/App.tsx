@@ -141,6 +141,7 @@ export function App() {
     }
     if (depth === 0) history.pushState({ drawbridgeDepth: 1 }, '');
     setScreenState(s);
+    window.scrollTo(0, 0); // a new screen starts at its top, not wherever the last one was scrolled to
   }
   useEffect(() => {
     // Reloaded while a screen was open: that screen is gone, so drop its marker.

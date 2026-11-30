@@ -7,8 +7,8 @@ import type { Transport } from '../relay/transport';
 import type { PlannedBreak } from '../schedule/breaks';
 import { announce } from '../ui/announce';
 import { keepingFocus } from '../ui/focus';
-import { DoodleGraphic, DoodlePad, promptText } from './DoodleCard';
-import { decodeDoodle, doodleColor, generateDoodle, pickedName, rememberPrompt } from '../schedule/doodle';
+import { DoodlePad, promptText } from './DoodleCard';
+import { rememberPrompt } from '../schedule/doodle';
 import { getSetting, setSetting } from '../storage/db';
 
 interface Props {
@@ -115,23 +115,6 @@ export function InvitesPanel({ invites, connections, items, relay, heldUntil, on
             {i.place && i.kind !== 'meal' && <p>Where: {i.place}</p>}
             {spot && <p>Spot: {spot}</p>}
             {i.note && <p class="invite-note">“{i.note}”</p>}
-            <div class="doodle-invite">
-              <span class="doodle-swatch" style={{ background: doodleColor(i.id).bg, color: doodleColor(i.id).fg }}>
-                <DoodleGraphic doodle={(i.doodle && decodeDoodle(i.doodle)) || generateDoodle(i.id)} size="4.5rem" label={`${i.senderName}’s drawing`} />
-              </span>
-              <p>
-                {pickedName(decodeDoodle(i.doodle)) ? (
-                  <>
-                    The prompt is <strong>{promptText(i.prompt)}</strong>. {i.senderName} skipped drawing, so Drawbridge picked {pickedName(decodeDoodle(i.doodle))}.
-                  </>
-                ) : (
-                  <>
-                    {i.senderName} drew <strong>{promptText(i.prompt)}</strong>.
-                  </>
-                )}{' '}
-                Say yes and draw yours: at the meetup you hold up theirs, they hold up yours.
-              </p>
-            </div>
             {clash && <p class="hint">Heads-up: overlaps {clash.title}.</p>}
             {drawingFor === i.id && <DoodlePad prompt={promptText(i.prompt)} onChange={setMyDoodle} />}
             <div class="actions">

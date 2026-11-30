@@ -94,7 +94,7 @@ export function ProfileEditor({ initial, mode, onSave, onCancel, reason }: Props
       </div>
 
       <div class="field">
-        <label for="role">What you do</label>
+        <label for="role">What you do (optional)</label>
         <span class="hint" id="role-hint">
           For example: PhD student, UX researcher, designer.
         </span>
@@ -199,7 +199,8 @@ export function ProfileEditor({ initial, mode, onSave, onCancel, reason }: Props
         </div>
       )}
 
-      <div class="actions">
+      {/* Only the name is required, so Save stays in reach at the bottom of the screen instead of after every field. */}
+      <div class="actions sticky-save">
         <button type="submit" class="button" disabled={saving}>
           {saving ? 'Saving…' : mode === 'create' ? 'Save and continue' : 'Save changes'}
         </button>
