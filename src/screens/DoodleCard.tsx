@@ -312,7 +312,7 @@ export function MeetupDoodleView({ invite, people, onClose }: { invite: Invite; 
   // A picked drawing (they skipped drawing) says what it is, so it doesn't look like a wrong answer to the prompt.
   const item = (doodle: Doodle, name: string) => {
     const p = pickedName(doodle);
-    return { doodle, label: p ? `${drawingOf(name, prompt)}: picked for them, ${p}` : drawingOf(name, prompt), shown: p ? `${shown} · picked: ${p}` : shown };
+    return { doodle, label: p ? `${drawingOf(name, prompt)}: Drawbridge picked ${p}` : drawingOf(name, prompt), shown: p ? `${shown} · picked: ${p}` : shown };
   };
   const theirs: { doodle: Doodle; label: string; shown: string }[] = invite.outgoing
     ? invite.acceptedIds.map((id) => item(decode(invite.guestDoodles?.[id], `${invite.id}:${id}`), nameOf(id)))
@@ -358,7 +358,7 @@ export function MeetupDoodleView({ invite, people, onClose }: { invite: Invite; 
       </h2>
       {pickedNow && (
         <p class="findme-picked" aria-hidden="true">
-          Picked: {pickedNow}
+          Picked by Drawbridge: {pickedNow}
         </p>
       )}
     </HoldUpDialog>

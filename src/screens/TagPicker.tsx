@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import { COMMUNITY_TAGS } from '../data/tags';
 import { knownTag, resolveTag, searchKnownTags } from '../model/tags';
 import { LIMITS } from '../model/text';
@@ -15,33 +15,41 @@ export function TagPicker({ value, onChange }: Props) {
   const [query, setQuery] = useState('');
   const selected = new Set(value.map((t) => t.key));
   const full = value.length >= LIMITS.tags;
+  // No counting up front: people just pick. Going past the limit shows a note instead of adding.
+  const [tooMany, setTooMany] = useState<'here' | 'topics' | null>(null);
+  /** Which list the last pick came from, so the note shows next to it. */
+  const from = useRef<'here' | 'topics'>('topics');
   const matches = useMemo(() => searchKnownTags(query), [query]);
   const typed = resolveTag(query);
   const canAddTyped = typed && !selected.has(typed.key) && !matches.some((m) => m.id === typed.key);
 
-  function add(tag: Tag) {
+  function add(tag: Tag, source: 'here' | 'topics' = 'topics') {
+    from.current = source;
     if (selected.has(tag.key)) return;
     if (full) {
-      announce(`That’s the limit of ${LIMITS.tags} topics. Remove one to add another.`);
+      setTooMany(from.current);
+      announce(`Please pick ${LIMITS.tags} at most. Remove one to add another.`);
       return;
     }
+    setTooMany(null);
     onChange([...value, tag]);
     announce(`Added ${tag.label}.`);
   }
   function remove(tag: Tag) {
+    setTooMany(null);
     onChange(value.filter((t) => t.key !== tag.key));
     announce(`Removed ${tag.label}.`);
   }
-  function toggle(tag: Tag) {
+  function toggle(tag: Tag, source: 'here' | 'topics' = 'topics') {
     if (selected.has(tag.key)) remove(tag);
-    else add(tag);
+    else add(tag, source);
   }
 
   return (
     <fieldset class="stack">
       <legend>Topics you’re into</legend>
       <p class="hint" id="tags-hint">
-        Pick up to {LIMITS.tags}. When you connect with someone, the ones you share light up.
+        When you connect with someone, the ones you share light up.
       </p>
 
       <div class="stack">
@@ -51,7 +59,7 @@ export function TagPicker({ value, onChange }: Props) {
             const on = selected.has(t.id);
             return (
               <li key={t.id}>
-                <button type="button" class="chip" aria-pressed={on} onClick={() => toggle(knownTag(t))} disabled={!on && full}>
+                <button type="button" class="chip" aria-pressed={on} onClick={() => toggle(knownTag(t), 'here')}>
                   {on && <span aria-hidden="true">✓</span>}
                   <span>{t.label}</span>
                 </button>
@@ -59,10 +67,12 @@ export function TagPicker({ value, onChange }: Props) {
             );
           })}
         </ul>
+        {tooMany === 'here' && <p class="warning">Please pick {LIMITS.tags} at most. Remove one to add another.</p>}
       </div>
 
       <div>
-        <h3 id="my-topics">Your picks ({value.length} of {LIMITS.tags})</h3>
+        <h3 id="my-topics">Your picks</h3>
+
         {value.length === 0 ? (
           <p class="muted">None yet.</p>
         ) : (
@@ -110,7 +120,6 @@ export function TagPicker({ value, onChange }: Props) {
         <button
           type="button"
           class="button secondary"
-          disabled={full}
           onClick={() => {
             add(typed);
             setQuery('');
@@ -125,7 +134,7 @@ export function TagPicker({ value, onChange }: Props) {
           const on = selected.has(t.id);
           return (
             <li key={t.id}>
-              <button type="button" class="chip" aria-pressed={on} onClick={() => toggle(knownTag(t))} disabled={!on && full}>
+              <button type="button" class="chip" aria-pressed={on} onClick={() => toggle(knownTag(t))}>
                 {on && <span aria-hidden="true">✓</span>}
                 <span>{t.label}</span>
               </button>
@@ -133,6 +142,7 @@ export function TagPicker({ value, onChange }: Props) {
           );
         })}
       </ul>
+      {tooMany === 'topics' && <p class="warning">Please pick {LIMITS.tags} at most. Remove one to add another.</p>}
       {matches.length === 0 && !canAddTyped && <p class="muted">No matches.</p>}
     </fieldset>
   );

@@ -7,8 +7,8 @@ import type { Transport } from '../relay/transport';
 import type { PlannedBreak } from '../schedule/breaks';
 import { announce } from '../ui/announce';
 import { keepingFocus } from '../ui/focus';
-import { DoodlePad, promptText } from './DoodleCard';
-import { rememberPrompt } from '../schedule/doodle';
+import { DoodleGraphic, DoodlePad, promptText } from './DoodleCard';
+import { decodeDoodle, doodleColor, drawingOf, generateDoodle, isPromptKey, rememberPrompt } from '../schedule/doodle';
 import { getSetting, setSetting } from '../storage/db';
 
 interface Props {
@@ -115,6 +115,12 @@ export function InvitesPanel({ invites, connections, items, relay, heldUntil, on
             {i.place && i.kind !== 'meal' && <p>Where: {i.place}</p>}
             {spot && <p>Spot: {spot}</p>}
             {i.note && <p class="invite-note">“{i.note}”</p>}
+            {/* Their drawing, small: just a preview. It's held up later, so no words about it here. */}
+            <div class="doodle-invite">
+              <span class="doodle-swatch" style={{ background: doodleColor(i.id).bg, color: doodleColor(i.id).fg }}>
+                <DoodleGraphic doodle={(i.doodle && decodeDoodle(i.doodle)) || generateDoodle(i.id)} size="4.5rem" label={drawingOf(i.senderName, isPromptKey(i.prompt) ? promptText(i.prompt) : undefined)} />
+              </span>
+            </div>
             {clash && <p class="hint">Heads-up: overlaps {clash.title}.</p>}
             {drawingFor === i.id && <DoodlePad prompt={promptText(i.prompt)} onChange={setMyDoodle} />}
             <div class="actions">

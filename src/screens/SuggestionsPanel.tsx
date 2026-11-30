@@ -36,7 +36,7 @@ const clock = clockTime;
 
 /**
  * Suggestions for the day: a clash to settle (F23), talk about the talk (F24) or a nudge with an icebreaker (F16, F17),
- * and a wildcard session (F15) when energy is Charged. Quiet mode, snooze and the daily cap (F18) apply to everything
+ * and a wildcard session (F15) when energy is Charged or Up for it. Quiet mode, snooze and the daily cap (F18) apply to everything
  * except clashes, which are about your own plan. Nothing shows during a session or protected time.
  */
 export function SuggestionsPanel({ program, items, connections, level, breaks, day, isToday, now, myTopics, onInvite }: Props) {
@@ -81,19 +81,23 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
     if ((showTalk || showNudge) && seenKey && !dismissed.includes(seenKey)) void dismiss(seenKey); // counts towards the daily cap
   }, [showTalk, showNudge, seenKey]);
 
-  // F15: wildcard, one a day, when that day is set to Charged and there's a free gap. Today or a day ahead.
+  // F15: wildcard, today or a day ahead. Charged: up to two a day, in any free half hour. Up for it: one now and
+  // then, only in a free hour or more. Steady: none. "Not today" hides them for that day.
   const wildKey = `wildcard:${dayKey(day)}`;
+  const wildTaken = daySaved.filter((s) => s.fromWildcard).length;
+  const wildCap = level === 'charged' ? 2 : level === 'up-for-it' ? 1 : 0;
+  const wildMinGap = level === 'charged' ? 30 : 60;
   let wildcard: ReturnType<typeof pickWildcard> = null;
   let lastEnd = 0;
   // Snooze and "not during a session" apply here too (NUD-2), not just quiet mode.
-  if (nextDay(day) > now && level === 'charged' && !quietNow && !dismissed.includes(wildKey) && !daySaved.some((s) => s.fromWildcard)) {
+  if (nextDay(day) > now && wildTaken < wildCap && !quietNow && !dismissed.includes(wildKey)) {
     const busy: Busy[] = items
       .filter((i) => i.start >= day && i.start < nextDay(day) && i.type !== 'catch-up')
       .map((i) => ({ id: i.id, start: i.start, end: i.end, kind: i.type === 'session' ? 'session' : i.type === 'protected' ? 'protected' : 'meetup' }));
     for (const b of breaks) if (b.kind === 'meal') busy.push({ id: b.key, start: b.start, end: b.end, kind: 'meetup' });
     const from = Math.max(now, atMinutes(day, 8 * 60));
     lastEnd = Math.max(atMinutes(day, 18 * 60), ...busy.map((b) => b.end));
-    const gaps = freeGaps([...busy, { id: 'end', start: lastEnd, end: lastEnd + MIN, kind: 'session' }], from, 30);
+    const gaps = freeGaps([...busy, { id: 'end', start: lastEnd, end: lastEnd + MIN, kind: 'session' }], from, wildMinGap);
     wildcard = pickWildcard(program, gaps, myTopics, new Set(saved.map((s) => s.programSessionId ?? '')));
   }
   const wildGoing = wildcard ? alsoGoing(wildcard.session.id, connections) : [];
@@ -197,7 +201,7 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
       {wildcard && (
         <div data-row class="card stack suggestion wildcard">
           <p>
-            <strong>Wildcard.</strong> You’re Charged and free{' '}
+            <strong>Wildcard.</strong> You’re {level === 'charged' ? 'Charged' : 'up for it'} and free{' '}
             {wildcard.gap.start <= now + MIN ? 'now' : `from ${clock(wildcard.gap.start)}`}
             {wildcard.gap.end < lastEnd ? ` until ${clock(wildcard.gap.end)}` : ' for the rest of the day'}.{' '}
             {wildcard.near ? (
