@@ -3,7 +3,8 @@ import type { Connection, Tag } from '../model/types';
 import { NotesSection } from './NotesSection';
 import { approveRequest } from '../relay/protocol';
 import { RelayError, type Transport } from '../relay/transport';
-import { getSetting, listAllSchedule, removeConnection, updateConnection, getHome } from '../storage/db';
+import { getSetting, listAllSchedule, removeConnection, updateConnection, getHome, getProfile } from '../storage/db';
+import { toSharedProfile } from '../model/profile';
 import { personOpeners } from '../data/icebreakers';
 import { isCommunityKey } from '../data/tags';
 import { sharedTags } from '../model/tags';
@@ -66,8 +67,10 @@ export function PersonScreen({ connection: c, myTags, justConnected, relay, prog
     setBusy(true);
     setProblem(null);
     try {
-      const done = await approveRequest(relay, await getHome(), c);
-      await updateConnection(c.id, { state: done.state, connectedAt: done.connectedAt, myMailboxId: done.myMailboxId });
+      // By six-digit code they don't have our card yet: it goes with the yes.
+      const me = c.sendCard ? await getProfile() : null;
+      const done = await approveRequest(relay, await getHome(), c, me ? toSharedProfile(me) : undefined);
+      await updateConnection(c.id, { state: done.state, connectedAt: done.connectedAt, myMailboxId: done.myMailboxId, sendCard: undefined });
       announce(`You’re connected with ${name}.`);
     } catch (e) {
       const msg = e instanceof RelayError && e.problem === 'offline' ? 'You seem to be offline. Try again when you have a connection.' : 'That didn’t go through. Try again in a moment.';
@@ -113,8 +116,9 @@ export function PersonScreen({ connection: c, myTags, justConnected, relay, prog
         )}
       </div>
 
-      <SharedTopics mine={myTags} theirs={c.profile.tags} name={name} />
-      <ProfileCard profile={c.profile} />
+      {/* Sent by six-digit code: there's no card to show until they say yes. */}
+      {!c.awaitingCard && <SharedTopics mine={myTags} theirs={c.profile.tags} name={name} />}
+      {!c.awaitingCard && <ProfileCard profile={c.profile} />}
 
       {c.state === 'connected' && !quiet && (
         <section class="stack-tight" aria-labelledby="talk-heading">
@@ -157,7 +161,11 @@ export function PersonScreen({ connection: c, myTags, justConnected, relay, prog
       {c.state === 'pending-sent' && (
         <section class="card stack" aria-labelledby="waiting-heading">
           <h3 id="waiting-heading">Waiting to hear back</h3>
-          <p>They’ll show up as connected once they say yes. If they don’t, you won’t hear anything.</p>
+          <p>
+            {c.awaitingCard
+              ? 'Their card shows up here once they say yes. If they don’t, you won’t hear anything.'
+              : 'They’ll show up as connected once they say yes. If they don’t, you won’t hear anything.'}
+          </p>
           <div class="actions">
             <button type="button" class="button secondary" onClick={() => dismiss('Request canceled.')}>
               Cancel request

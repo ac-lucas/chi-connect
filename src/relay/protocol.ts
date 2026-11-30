@@ -9,14 +9,20 @@
 //  If A approves: A makes its own mailbox for this connection and sends "accept" to B's mailbox,
 //    encrypted with the pair secret (ECDH of the two keys, bound to both codes). Both are now "connected".
 //  If A ignores or declines, nothing is sent. B is never told (quiet by default).
+//
+//  Six-digit codes (F02) work the same way, but the code itself never carries anyone's card. A puts only its
+//  intro's key and mailbox, plus a CPace value, behind the code. B reads the code, does its half of CPace, and sends
+//  its hello sealed with the CPace key: only someone who had the code can open it, and the relay has nothing it can
+//  crack offline. A's card goes back with A's yes, sealed with the pair secret.
 
 import { randomId } from '../model/ids';
 import type { Connection, Intro, MeetingSpot, SharedProfile } from '../model/types';
+import { cpaceFinish, cpaceStart, ELEMENT_CHARS, isElementText, newSid, type CpaceShare } from './cpace';
 import { cleanText } from '../model/text';
 import { cleanSpot } from '../schedule/spot';
 import { LIMITS_INVITE, parseWireInvite, type WireInvite } from './invites';
 import { decodeDoodle, encodeDoodle } from '../schedule/doodle';
-import { decodeCode, encodeCode, type ConnectPayload } from '../connect/payload';
+import { decodeCode, encodeCode, profileFromWire, profileToWire, type ConnectPayload } from '../connect/payload';
 import { helloSecret, isPublicKeyText, newPairKey, pairSecret, PUBLIC_KEY_CHARS } from '../connect/pairing';
 import { ADDRESS, isInHome, newAddress, splitAddress, type Home } from './address';
 import { codeKey, mailboxKey, open, seal } from './crypto';
@@ -152,13 +158,16 @@ export async function openHello(intro: Intro, ct: string, now = Date.now(), sent
 }
 
 /** A: approve a request. Sends "accept" to B and returns the connected connection. */
-export async function approveRequest(t: Transport, home: Home, c: Connection, now = Date.now()): Promise<Connection> {
+export async function approveRequest(t: Transport, home: Home, c: Connection, me?: SharedProfile, now = Date.now()): Promise<Connection> {
   if (c.state !== 'pending-received' || !c.mailboxId || !c.sharedSecret) throw new Error('not-pending');
+  if (c.sendCard && !me) throw new Error('card-needed');
   const box = newBox(home);
   await t.register(home, [splitAddress(box).box]);
-  const ct = await seal(await mailboxKey(c.sharedSecret, 'msg', c.mailboxId), { t: 'accept', v: 1, mailbox: box }, c.mailboxId);
+  // A request sent by six-digit code came without our card: it goes with the yes, under the pair's key.
+  const msg = c.sendCard && me ? { t: 'accept', v: 1, mailbox: box, card: profileToWire(me) } : { t: 'accept', v: 1, mailbox: box };
+  const ct = await seal(await mailboxKey(c.sharedSecret, 'msg', c.mailboxId), msg, c.mailboxId);
   await t.send(c.mailboxId, ct, MESSAGE_TTL_S);
-  return { ...c, state: 'connected', connectedAt: now, myMailboxId: box };
+  return { ...c, state: 'connected', connectedAt: now, myMailboxId: box, sendCard: undefined };
 }
 
 /**
@@ -166,7 +175,7 @@ export async function approveRequest(t: Transport, home: Home, c: Connection, no
  * There is deliberately no "no" reply: declining or ignoring an invite sends nothing (quiet by default).
  */
 export type PairMessage =
-  | { t: 'accept'; v: 1; mailbox: string }
+  | { t: 'accept'; v: 1; mailbox: string; card?: SharedProfile }
   | { t: 'invite'; v: 1; invite: WireInvite }
   /** Yes, with the guest's doodle (the sender holds it up to be found). */
   | { t: 'yes'; v: 1; id: string; doodle?: string }
@@ -191,7 +200,10 @@ async function openPair(c: Connection, ct: string): Promise<unknown> {
 function parsePairMessage(value: unknown): PairMessage | null {
   const msg = value as Record<string, unknown> | null;
   if (!msg || typeof msg !== 'object' || msg.v !== 1) return null;
-  if (msg.t === 'accept' && typeof msg.mailbox === 'string' && ADDRESS.test(msg.mailbox)) return { t: 'accept', v: 1, mailbox: msg.mailbox };
+  if (msg.t === 'accept' && typeof msg.mailbox === 'string' && ADDRESS.test(msg.mailbox)) {
+    const card = msg.card === undefined ? null : profileFromWire(msg.card);
+    return card ? { t: 'accept', v: 1, mailbox: msg.mailbox, card } : { t: 'accept', v: 1, mailbox: msg.mailbox };
+  }
   if (msg.t === 'invite') {
     const invite = parseWireInvite(msg.invite);
     return invite ? { t: 'invite', v: 1, invite } : null;
@@ -260,7 +272,8 @@ export async function syncOnce(t: Transport, home: Home, store: SyncStore, now =
       // Too many waiting already: turned away quietly (cleared), so a flood can't pile up on this phone.
       const full = waiting >= MAX_PENDING_REQUESTS;
       try {
-        const pending = full ? null : await openHello(intro, m.ct, now, clampSentAt(m.created, now));
+        const sentAt = clampSentAt(m.created, now);
+        const pending = full ? null : m.ct.startsWith(CODE_HELLO) ? await openCodeHello(intro, m.ct, now, sentAt) : await openHello(intro, m.ct, now, sentAt);
         if (pending && !knownNonces.has(pending.theirNonce)) {
           knownNonces.add(pending.theirNonce);
           await store.put(pending);
@@ -288,8 +301,15 @@ export async function syncOnce(t: Transport, home: Home, store: SyncStore, now =
       try {
         if (msg?.t === 'accept') {
           if (c.state === 'pending-sent') {
-            const done: Connection = { ...c, state: 'connected', connectedAt: now, mailboxId: msg.mailbox };
-            if (store.patch) await store.patch(c.id, { state: 'connected', connectedAt: now, mailboxId: msg.mailbox });
+            // By six-digit code, their card only arrives now. A request that should have had one and didn't stays put.
+            const card = c.awaitingCard ? msg.card : undefined;
+            if (c.awaitingCard && !card) {
+              handled.push(m.id);
+              continue;
+            }
+            const change: Partial<Connection> = { state: 'connected', connectedAt: now, mailboxId: msg.mailbox, ...(card ? { profile: card, awaitingCard: false } : {}) };
+            const done: Connection = { ...c, ...change };
+            if (store.patch) await store.patch(c.id, change);
             else await store.put(done);
             result.accepted.push(done);
           }
@@ -313,6 +333,15 @@ export async function syncOnce(t: Transport, home: Home, store: SyncStore, now =
 // Six-digit codes (F02)
 
 const CODE_AAD = 'drawbridge-code';
+/**
+ * A hello sent with a six-digit code starts with this, then the sender's CPace value, then the sealed hello. It has
+ * to be a base64url character (the relay accepts nothing else), and a normal hello never starts with it: those
+ * start with a P-256 key, which is always "B".
+ */
+const CODE_HELLO = '_';
+const CODE_HELLO_VERSION = 3;
+/** The code works for 2 minutes; allow a little for clocks and a slow send. */
+const CODE_GRACE_MS = 5 * 60 * 1000;
 
 function randomSixDigits(): string {
   const buf = new Uint32Array(1);
@@ -322,13 +351,39 @@ function randomSixDigits(): string {
   }
 }
 
-/** A: put our one-way code behind a fresh six-digit code. */
-export async function createSixDigitCode(t: Transport, connectCode: string): Promise<{ code: string; expiresAt: number }> {
+/** What CPace is bound to: the intro's nonce, key and mailbox. A relay that swaps any of them breaks the key. */
+const cpaceContext = (i: { nonce: string; publicKey: string; mailboxId: string }) => `drawbridge-code-v1|${i.nonce}|${i.publicKey}|${i.mailboxId}`;
+
+/** What B learns from a six-digit code: where to send a request, and A's half of CPace. No card. */
+export interface CodeSlot {
+  code: string;
+  sid: string;
+  Y: string;
+  nonce: string;
+  publicKey: string;
+  mailboxId: string;
+  expiresAt: number;
+}
+
+/**
+ * A: put a fresh six-digit code in front of this intro. Returns the code and the CPace share to keep on the intro
+ * (the caller saves it), so a request sent with the code can be opened later.
+ */
+export async function createSixDigitCode(
+  t: Transport,
+  intro: Intro,
+): Promise<{ code: string; expiresAt: number; share: { sid: string; y: string; Y: string; expiresAt: number } }> {
+  if (!hasKeys(intro)) throw new Error('intro-without-key');
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = randomSixDigits();
-    const ct = await seal(await codeKey(code), { t: 'code', v: 1, code: connectCode }, CODE_AAD);
+    const sid = newSid();
+    const mine = cpaceStart(code, sid, cpaceContext({ nonce: intro.nonce, publicKey: intro.publicKey, mailboxId: intro.mailboxId }));
+    const slot = { t: 'code', v: 2, sid, Y: mine.Y, n: intro.nonce, k: intro.publicKey, b: intro.mailboxId, x: intro.expiresAt };
+    // Sealed with a key from the code only to keep it from casual view; nothing in it is personal or secret.
+    const ct = await seal(await codeKey(code), slot, CODE_AAD);
     try {
-      return { code, ...(await t.createCode(code, ct)) };
+      const made = await t.createCode(code, ct);
+      return { code, ...made, share: { sid, y: mine.y, Y: mine.Y, expiresAt: made.expiresAt } };
     } catch (e) {
       if ((e as Error).message !== 'taken') throw e;
     }
@@ -336,17 +391,86 @@ export async function createSixDigitCode(t: Transport, connectCode: string): Pro
   throw new Error('busy');
 }
 
-/** B: swap a six-digit code for the connect code it holds. Null if wrong, used or expired. */
-export async function redeemSixDigitCode(t: Transport, code: string, now = Date.now()): Promise<ConnectPayload | null> {
+/** B: swap a six-digit code for where to send the request. Null if wrong, used or expired. */
+export async function redeemSixDigitCode(t: Transport, code: string, now = Date.now()): Promise<CodeSlot | null> {
   if (!/^\d{6}$/.test(code)) return null;
   const ct = await t.redeemCode(code);
   if (!ct) return null;
-  const msg = (await open(await codeKey(code), ct, CODE_AAD)) as { t?: unknown; v?: unknown; code?: unknown } | null;
-  if (!msg || msg.t !== 'code' || msg.v !== 1 || typeof msg.code !== 'string') return null;
-  try {
-    const p = await decodeCode(msg.code, now);
-    return p.mode === 'r' ? p : null;
-  } catch {
-    return null;
+  const m = (await open(await codeKey(code), ct, CODE_AAD)) as Record<string, unknown> | null;
+  if (!m || m.t !== 'code' || m.v !== 2) return null;
+  if (typeof m.sid !== 'string' || !/^[A-Za-z0-9_-]{22}$/.test(m.sid) || !isElementText(m.Y)) return null;
+  if (typeof m.n !== 'string' || !ID.test(m.n) || !isPublicKeyText(m.k) || typeof m.b !== 'string' || !ADDRESS.test(m.b)) return null;
+  if (typeof m.x !== 'number' || !Number.isFinite(m.x) || m.x < now) return null;
+  return { code, sid: m.sid, Y: m.Y, nonce: m.n, publicKey: m.k, mailboxId: m.b, expiresAt: m.x };
+}
+
+/**
+ * B: send a request to whoever made the code. Our card goes inside the hello, sealed with the CPace key. We don't
+ * have their card yet: it arrives with their yes, so the connection shows the code until then.
+ */
+export async function sendCodeRequest(t: Transport, home: Home, slot: CodeSlot, me: SharedProfile, now = Date.now()): Promise<Connection> {
+  const mineCpace = cpaceStart(slot.code, slot.sid, cpaceContext(slot));
+  const isk = cpaceFinish(mineCpace, slot.Y, slot.sid, slot.Y, mineCpace.Y);
+  const nonce = randomId();
+  const key = await newPairKey();
+  const box = newBox(home);
+  await t.register(home, [splitAddress(box).box]);
+  const mine = { mode: 'r' as const, nonce, publicKey: key.publicKey, mailboxId: box, expiresAt: now + INTRO_TTL_MS, profile: me };
+  const sealed = await seal(await mailboxKey(isk, 'hello', slot.mailboxId), { t: 'hello', v: CODE_HELLO_VERSION, code: await encodeCode(mine) }, slot.mailboxId);
+  await t.send(slot.mailboxId, CODE_HELLO + mineCpace.Y + sealed, MESSAGE_TTL_S);
+  return {
+    id: randomId(),
+    profile: { displayName: `Code ${slot.code.slice(0, 3)} ${slot.code.slice(3)}` },
+    awaitingCard: true,
+    state: 'pending-sent',
+    requestedAt: now,
+    myMailboxId: box,
+    theirNonce: slot.nonce,
+    sharedSecret: await pairSecret(key.privateKey, mine, { nonce: slot.nonce, publicKey: slot.publicKey }),
+    via: 'request',
+    scheduleSharing: false,
+    sharedSessionIds: [],
+    demo: false,
+  };
+}
+
+/** A: open a hello sent with one of this intro's six-digit codes. Null if it isn't one, or doesn't open. */
+export async function openCodeHello(intro: Intro, ct: string, now = Date.now(), sentAt = now): Promise<Connection | null> {
+  if (!hasKeys(intro) || !ct.startsWith(CODE_HELLO) || !intro.codeShares?.length) return null;
+  const theirY = ct.slice(1, 1 + ELEMENT_CHARS);
+  if (!isElementText(theirY)) return null;
+  const body = ct.slice(1 + ELEMENT_CHARS);
+  for (const share of intro.codeShares) {
+    if (sentAt > share.expiresAt + CODE_GRACE_MS) continue;
+    let isk: string;
+    try {
+      isk = cpaceFinish(share as CpaceShare, theirY, share.sid, share.Y, theirY);
+    } catch {
+      return null; // not a valid element: junk
+    }
+    const msg = (await open(await mailboxKey(isk, 'hello', intro.mailboxId), body, intro.mailboxId)) as { t?: unknown; v?: unknown; code?: unknown } | null;
+    if (!msg || msg.t !== 'hello' || msg.v !== CODE_HELLO_VERSION || typeof msg.code !== 'string') continue;
+    let theirs: ConnectPayload;
+    try {
+      theirs = await decodeCode(msg.code, Math.min(sentAt, now));
+    } catch {
+      return null;
+    }
+    if (theirs.mode !== 'r' || !theirs.mailboxId || theirs.nonce === intro.nonce || theirs.mailboxId === intro.mailboxId) return null;
+    return {
+      id: randomId(),
+      profile: theirs.profile,
+      state: 'pending-received',
+      requestedAt: now,
+      mailboxId: theirs.mailboxId,
+      theirNonce: theirs.nonce,
+      sharedSecret: await pairSecret(intro.privateKey, intro, theirs),
+      sendCard: true,
+      via: 'request',
+      scheduleSharing: false,
+      sharedSessionIds: [],
+      demo: false,
+    };
   }
+  return null;
 }

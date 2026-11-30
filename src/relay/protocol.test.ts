@@ -12,7 +12,9 @@ import {
   MAX_NEW_REQUESTS_PER_SYNC,
   newIntro,
   openHello,
+  openCodeHello,
   redeemSixDigitCode,
+  sendCodeRequest,
   sendPairMessage,
   sendRequest,
   syncOnce,
@@ -284,16 +286,70 @@ describe('relay hygiene', () => {
 });
 
 describe('six-digit codes', () => {
-  it('swaps a code for the connect code once', async () => {
+  /** A shows a six-digit code; its CPace share is kept on the intro, as the share screen does. */
+  async function codeFrom(a: Device, relay: SimulatedTransport) {
+    const intro = await a.showCode(relay);
+    const made = await createSixDigitCode(relay, intro);
+    intro.codeShares = [made.share];
+    return { intro, code: made.code };
+  }
+
+  it('a code carries no card; the request opens only on the right phone; the card comes back with the yes', async () => {
     const relay = new SimulatedTransport();
     const a = await Device.make(ana);
-    const intro = await a.showCode(relay);
-    const { code } = await createSixDigitCode(relay, await encodeCode(introPayload(ana, intro)));
+    const b = await Device.make(sam);
+    const { intro, code } = await codeFrom(a, relay);
     expect(code).toMatch(/^\d{6}$/);
-    const got = await redeemSixDigitCode(relay, code);
-    expect(got?.profile.displayName).toBe('Ana');
-    expect(got?.nonce).toBe(intro.nonce);
-    expect(await redeemSixDigitCode(relay, code)).toBeNull();
+
+    const slot = await redeemSixDigitCode(relay, code);
+    expect(slot).not.toBeNull();
+    expect(JSON.stringify(slot)).not.toContain('Ana'); // nothing personal behind the code
+    expect(slot!.nonce).toBe(intro.nonce);
+    expect(await redeemSixDigitCode(relay, code)).toBeNull(); // works once
     expect(await redeemSixDigitCode(relay, 'abc')).toBeNull();
+
+    await b.put(await sendCodeRequest(relay, b.home, slot!, b.me));
+    expect(b.only()).toMatchObject({ state: 'pending-sent', awaitingCard: true });
+    expect(b.only().profile.displayName).toBe(`Code ${code.slice(0, 3)} ${code.slice(3)}`);
+
+    const r1 = await a.sync(relay);
+    expect(r1.newRequests.map((c) => c.profile.displayName)).toEqual(['Sam']);
+    expect(a.only()).toMatchObject({ state: 'pending-received', sendCard: true });
+
+    await expect(approveRequest(relay, a.home, a.only())).rejects.toThrow('card-needed');
+    await a.put(await approveRequest(relay, a.home, a.only(), a.me));
+    const r2 = await b.sync(relay);
+    expect(r2.accepted).toHaveLength(1);
+    expect(b.only()).toMatchObject({ state: 'connected', awaitingCard: false });
+    expect(b.only().profile.displayName).toBe('Ana');
+    expect(b.only().sharedSecret).toBe(a.only().sharedSecret);
+  });
+
+  it('knowing the code is not enough to open the request (the relay could guess the code; it still can’t read it)', async () => {
+    const relay = new SimulatedTransport();
+    const a = await Device.make(ana);
+    const b = await Device.make(sam);
+    const { intro, code } = await codeFrom(a, relay);
+    const slot = await redeemSixDigitCode(relay, code);
+    await sendCodeRequest(relay, b.home, slot!, b.me);
+    // Someone with the code and everything on the relay, but not A's secret, makes their own share: it doesn't open.
+    const other = await createSixDigitCode(new SimulatedTransport(), intro);
+    const msgs = (await a.waiting(relay))[splitAddress(intro.mailboxId).box] ?? [];
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]!.ct).toMatch(/^[A-Za-z0-9_-]+$/); // the only characters the relay accepts
+    expect(await openCodeHello({ ...intro, codeShares: [other.share] }, msgs[0]!.ct)).toBeNull();
+    expect(await openCodeHello(intro, msgs[0]!.ct)).not.toBeNull();
+  });
+
+  it('a relay that swaps the key or mailbox behind a code breaks the request instead of reading it', async () => {
+    const relay = new SimulatedTransport();
+    const a = await Device.make(ana);
+    const b = await Device.make(sam);
+    const { code } = await codeFrom(a, relay);
+    const elsewhere = await newIntro(a.home);
+    const slot = await redeemSixDigitCode(relay, code);
+    await sendCodeRequest(relay, b.home, { ...slot!, publicKey: elsewhere.publicKey! }, b.me);
+    const r = await a.sync(relay);
+    expect(r.newRequests).toEqual([]);
   });
 });

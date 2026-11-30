@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CloseButton } from '../ui/CloseButton';
-import { extractCode, fitLink } from '../connect/payload';
+import { fitLink } from '../connect/payload';
 import { QrCode } from '../connect/QrCode';
 import { toSharedProfile } from '../model/profile';
 import type { Intro, Profile } from '../model/types';
@@ -29,6 +29,12 @@ async function currentIntro(relay: Transport, now = Date.now()): Promise<Intro> 
   return intro;
 }
 
+/** Keep a code's CPace share on its intro, so a request sent with that code can be opened when it arrives. */
+async function keepCodeShare(nonce: string, share: NonNullable<Intro['codeShares']>[number]) {
+  const all = await getIntros();
+  await saveIntros(all.map((i) => (i.nonce === nonce ? { ...i, codeShares: [...(i.codeShares ?? []), share].slice(-5) } : i)));
+}
+
 interface Props {
   profile: Profile;
   relay: Transport;
@@ -45,6 +51,7 @@ export function ShareCodeScreen({ profile, relay, onDone }: Props) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [makeFailed, setMakeFailed] = useState(false);
+  const [intro, setIntro] = useState<Intro | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -54,6 +61,7 @@ export function ShareCodeScreen({ profile, relay, onDone }: Props) {
         const fitted = await fitLink(introPayload(toSharedProfile(profile), intro), location.href);
         if (!live) return;
         setLink(fitted.link);
+        setIntro(intro);
         setLeftOut(fitted.leftOut);
         setExpiresAt(intro.expiresAt);
       } catch {
@@ -83,11 +91,12 @@ export function ShareCodeScreen({ profile, relay, onDone }: Props) {
   const leftSpoken = sixLeft >= 60 ? `${Math.floor(sixLeft / 60)} minute${sixLeft >= 120 ? 's' : ''} ${sixLeft % 60} seconds left` : `${sixLeft} seconds left`;
 
   async function getSix(speak = true) {
-    if (!link) return;
+    if (!link || !intro) return;
     setBusy(true);
     setProblem(null);
     try {
-      const made = await createSixDigitCode(relay, extractCode(link));
+      const made = await createSixDigitCode(relay, intro);
+      await keepCodeShare(intro.nonce, made.share);
       setSix(made);
       setNow(Date.now());
       if (speak) announce(`Your code is ${made.code.split('').join(' ')}. It works once, for 2 minutes.`);
@@ -138,7 +147,7 @@ export function ShareCodeScreen({ profile, relay, onDone }: Props) {
         <h2 id="share-heading" ref={heading} tabIndex={-1}>
           Share
         </h2>
-        <p>Share your profile with anyone who scans this, or who types your code.</p>
+        <p>They scan this or type your code to send you a request. You decide whether to say yes.</p>
       </div>
 
       <section class="card stack" aria-labelledby="six-heading">

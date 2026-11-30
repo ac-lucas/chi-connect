@@ -265,7 +265,18 @@ export function App() {
   } else if (profile && screen.kind === 'share' && relay) {
     body = <ShareCodeScreen profile={profile} relay={relay} onDone={() => goTab('people')} />;
   } else if (profile && screen.kind === 'enter-code' && relay) {
-    body = <EnterCodeScreen relay={relay} onFound={(theirs) => setScreen({ kind: 'request', theirs })} onCancel={() => goTab('people')} />;
+    body = (
+      <EnterCodeScreen
+        relay={relay}
+        profile={profile}
+        onFound={(theirs) => setScreen({ kind: 'request', theirs })}
+        onSent={(id) => {
+          setTab('people');
+          setScreen({ kind: 'person', id });
+        }}
+        onCancel={() => goTab('people')}
+      />
+    );
   } else if (profile && screen.kind === 'request' && relay) {
     body = (
       <RequestScreen

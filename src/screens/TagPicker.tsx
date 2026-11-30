@@ -49,7 +49,7 @@ export function TagPicker({ value, onChange }: Props) {
     <fieldset class="stack">
       <legend>Topics you’re into</legend>
       <p class="hint" id="tags-hint">
-        When you connect with someone, the ones you share light up.
+        Pick your top {LIMITS.tags}! When you connect with someone, the ones you share light up.
       </p>
 
       <div class="stack">

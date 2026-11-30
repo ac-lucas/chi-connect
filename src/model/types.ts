@@ -60,6 +60,10 @@ export interface Connection {
   myMailboxId?: string;
   /** Their one-time pairing number, kept to ignore a repeated request from the same code. */
   theirNonce?: string;
+  /** Sent by six-digit code: their card arrives with their yes (until then `profile` is a placeholder). */
+  awaitingCard?: boolean;
+  /** Came in by six-digit code: they don't have our card yet, so it goes with our yes. */
+  sendCard?: boolean;
   /** When a request was sent or received. */
   requestedAt?: number;
   /** How we connected. */
@@ -209,4 +213,9 @@ export interface Intro {
   mailboxId: string;
   createdAt: number;
   expiresAt: number;
+  /**
+   * Six-digit codes made from this intro: each one's CPace session ID, secret and public value, kept so a request
+   * sent with the code can be opened when it arrives. Dropped with the intro.
+   */
+  codeShares?: { sid: string; y: string; Y: string; expiresAt: number }[];
 }

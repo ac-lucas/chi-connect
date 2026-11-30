@@ -2,8 +2,10 @@ import { lazy, Suspense } from 'preact/compat';
 import { CloseButton } from '../ui/CloseButton';
 import { useRef, useState } from 'preact/hooks';
 import { decodeCode, DecodeError, type ConnectPayload } from '../connect/payload';
-import { redeemSixDigitCode } from '../relay/protocol';
-import { getIntros } from '../storage/db';
+import { redeemSixDigitCode, sendCodeRequest } from '../relay/protocol';
+import { getHome, getIntros, putConnection } from '../storage/db';
+import { toSharedProfile } from '../model/profile';
+import type { Profile } from '../model/types';
 import { RelayError, type Transport } from '../relay/transport';
 import { announce } from '../ui/announce';
 import { useScreenHeading } from '../ui/useScreenHeading';
@@ -20,18 +22,22 @@ const SCAN_PROBLEMS: Record<string, string> = {
 };
 
 /** Your own code (or one pointing at your own mailbox): never send a request to yourself. */
-async function isOwn(p: ConnectPayload): Promise<boolean> {
+async function isOwn(p: { nonce: string; mailboxId?: string }): Promise<boolean> {
   const mine = await getIntros();
   return mine.some((i) => i.nonce === p.nonce || (!!p.mailboxId && i.mailboxId === p.mailboxId));
 }
 
 interface Props {
   relay: Transport;
+  profile: Profile;
+  /** A scanned QR code: show who it is first. */
   onFound: (theirs: ConnectPayload) => void;
+  /** A six-digit code: the request goes straight away (their card comes with their yes). */
+  onSent: (connectionId: string) => void;
   onCancel: () => void;
 }
 
-export function EnterCodeScreen({ relay, onFound, onCancel }: Props) {
+export function EnterCodeScreen({ relay, profile, onFound, onSent, onCancel }: Props) {
   const heading = useScreenHeading<HTMLHeadingElement>();
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
@@ -50,13 +56,16 @@ export function EnterCodeScreen({ relay, onFound, onCancel }: Props) {
     setBusy(true);
     setProblem(null);
     try {
-      const theirs = await redeemSixDigitCode(relay, digits);
-      if (theirs && (await isOwn(theirs))) {
+      const slot = await redeemSixDigitCode(relay, digits);
+      if (slot && (await isOwn(slot))) {
         setProblem('That’s your own code. Ask them for theirs.');
         return;
       }
-      if (theirs) {
-        onFound(theirs);
+      if (slot) {
+        const c = await sendCodeRequest(relay, await getHome(), slot, toSharedProfile(profile));
+        await putConnection(c);
+        announce('Request sent. Their card shows up when they say yes.');
+        onSent(c.id);
         return;
       }
       const msg = 'That code didn’t work. Codes work once, for 2 minutes. Ask them for a new one.';
@@ -147,7 +156,7 @@ export function EnterCodeScreen({ relay, onFound, onCancel }: Props) {
       </div>
       <div class="actions">
         <button type="submit" class="button secondary" disabled={busy}>
-          {busy ? 'Checking…' : 'Find them'}
+          {busy ? 'Sending…' : 'Send a request'}
         </button>
         <button type="button" class="button quiet" onClick={onCancel}>
           Not now

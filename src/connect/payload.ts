@@ -69,14 +69,22 @@ function tagFromWire(s: string): Tag | null {
   return knownTagById(s) ?? resolveTag(s);
 }
 
+type WireProfile = Wire['p'];
+
+/** A shared profile in its short wire form (also sent on its own, inside an encrypted "accept"). */
+export function profileToWire(profile: SharedProfile): WireProfile {
+  const w: WireProfile = { d: profile.displayName };
+  if (profile.role) w.r = profile.role;
+  if (profile.city) w.y = profile.city;
+  if (profile.company) w.c = profile.company;
+  if (profile.links?.length) w.l = profile.links.map((l) => l.replace(/^https:\/\//, ''));
+  if (profile.tags?.length) w.t = profile.tags.map(tagToWire);
+  return w;
+}
+
 function toWire(p: ConnectPayload): Wire {
-  const w: Wire = { v: PAYLOAD_VERSION, m: p.mode, n: p.nonce, k: p.publicKey, x: Math.floor(p.expiresAt / 1000), p: { d: p.profile.displayName } };
+  const w: Wire = { v: PAYLOAD_VERSION, m: p.mode, n: p.nonce, k: p.publicKey, x: Math.floor(p.expiresAt / 1000), p: profileToWire(p.profile) };
   if (p.mailboxId) w.b = p.mailboxId;
-  if (p.profile.role) w.p.r = p.profile.role;
-  if (p.profile.city) w.p.y = p.profile.city;
-  if (p.profile.company) w.p.c = p.profile.company;
-  if (p.profile.links?.length) w.p.l = p.profile.links.map((l) => l.replace(/^https:\/\//, ''));
-  if (p.profile.tags?.length) w.p.t = p.profile.tags.map(tagToWire);
   return w;
 }
 
@@ -234,10 +242,20 @@ export async function decodeCode(input: string, now = Date.now()): Promise<Conne
   if (expiresAt < now) throw new DecodeError('expired');
   if (expiresAt > now + MAX_FUTURE_MS) throw new DecodeError('unreadable');
 
-  const p = wire.p;
-  if (!p || typeof p !== 'object') throw new DecodeError('unreadable');
+  const profile = profileFromWire(wire.p);
+  if (!profile) throw new DecodeError('unreadable');
+
+  const out: ConnectPayload = { mode: wire.m, nonce: wire.n, publicKey: wire.k, expiresAt, profile };
+  if (wire.b) out.mailboxId = wire.b;
+  return out;
+}
+
+/** Clean an untrusted profile in wire form: every field type-checked, cleaned and size-limited. Null if unusable. */
+export function profileFromWire(v: unknown): SharedProfile | null {
+  const p = v as WireProfile | null;
+  if (!p || typeof p !== 'object') return null;
   const displayName = cleanText(p.d, LIMITS.displayName);
-  if (!displayName) throw new DecodeError('unreadable');
+  if (!displayName) return null;
   const profile: SharedProfile = { displayName };
   const role = cleanText(p.r, LIMITS.role);
   if (role) profile.role = role;
@@ -268,8 +286,5 @@ export async function decodeCode(input: string, now = Date.now()): Promise<Conne
     }
     if (tags.length) profile.tags = tags;
   }
-
-  const out: ConnectPayload = { mode: wire.m, nonce: wire.n, publicKey: wire.k, expiresAt, profile };
-  if (wire.b) out.mailboxId = wire.b;
-  return out;
+  return profile;
 }

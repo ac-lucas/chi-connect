@@ -174,9 +174,11 @@ export class SimulatedTransport implements Transport {
     const { home, box } = splitAddress(address);
     const h = this.homes.get(home);
     if (!h?.boxes.has(box)) throw new RelayError('rejected'); // registered mailboxes only, as on the relay
+    if (!/^[A-Za-z0-9_-]{1,12000}$/.test(ct)) throw new RelayError('rejected'); // the same format check as the relay
     h.messages.push({ id: `m${String(++this.seq).padStart(21, '0')}`, box, ct, created: this.now(), expires: this.now() + ttl * 1000 });
   }
   async createCode(code: string, ct: string) {
+    if (!/^[A-Za-z0-9_-]{1,12000}$/.test(ct)) throw new RelayError('rejected'); // the same format check as the relay
     const existing = this.codes.get(code);
     if (existing && existing.expires > this.now()) throw new RelayError('taken');
     const expiresAt = this.now() + 2 * 60 * 1000;
