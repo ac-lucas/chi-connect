@@ -223,7 +223,7 @@ export function DayRow(props: Props) {
         )}
         {m && isOnMeetup(m) && (
           <p class="shape-line">
-            <DoodleBadge inviteId={inv!.id} doodle={myDoodleOf(inv!)} text="Look for your drawing" />
+            <DoodleBadge inviteId={inv!.id} doodle={myDoodleOf(inv!)} text="Look for this" />
           </p>
         )}
         {going.length > 0 && r.kind === 'session' && !merged && (
@@ -259,12 +259,12 @@ export function DayRow(props: Props) {
         )}
         {r.kind === 'session' && merged && m && <MergedActions session={r.item} meetup={m} relay={relay} onShowShape={onShowShape} open={open} />}
         {open && r.kind === 'session' && !merged && (
-          <button type="button" class="button quiet" aria-label={`Remove ${r.item.title}`} onClick={() => void keepingFocus(() => removeItem(r.item))}>
+          <button type="button" class="button danger-text" aria-label={`Remove ${r.item.title}`} onClick={() => void keepingFocus(() => removeItem(r.item))}>
             Remove
           </button>
         )}
         {open && r.kind === 'protected' && (
-          <button type="button" class="button quiet" aria-label={`Remove ${r.item.title} at ${clock(r.item.start)}`} onClick={() => void keepingFocus(() => removeItem(r.item))}>
+          <button type="button" class="button danger-text" aria-label={`Remove ${r.item.title} at ${clock(r.item.start)}`} onClick={() => void keepingFocus(() => removeItem(r.item))}>
             Remove
           </button>
         )}
@@ -328,7 +328,7 @@ function MergedActions({ session, meetup, relay, onShowShape, open }: { open: bo
 
 function HoldUpRowButton({ inv, title, onShowShape }: { inv: Invite; title: string; onShowShape: Props['onShowShape'] }) {
   return (
-    <button type="button" class="button quiet" data-shape-for={inv.id} aria-label={`${holdUpLabel(inv)} for ${title}`} onClick={() => onShowShape(inv)}>
+    <button type="button" class="button" data-shape-for={inv.id} aria-label={`${holdUpLabel(inv)} for ${title}`} onClick={() => onShowShape(inv)}>
       {holdUpLabel(inv)}
     </button>
   );

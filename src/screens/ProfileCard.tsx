@@ -1,15 +1,22 @@
 import type { SharedProfile } from '../model/types';
 
 /** Shows a profile as another person would see it. All text is rendered as text, never as HTML. */
-export function ProfileCard({ profile, headingLevel = 3 }: { profile: SharedProfile; headingLevel?: 2 | 3 }) {
+/** `hideName`: the name is already the screen's title, so the card shows the rest without repeating it. */
+export function ProfileCard({ profile, headingLevel = 3, hideName = false }: { profile: SharedProfile; headingLevel?: 2 | 3; hideName?: boolean }) {
   const H = headingLevel === 2 ? 'h2' : 'h3';
   const line = [profile.role, profile.company, profile.city].filter(Boolean).join(' · ');
   return (
     <div class="card stack">
-      <div>
-        <H dir="auto">{profile.displayName || 'Your name'}</H>
-        {line && <p class="muted">{line}</p>}
-      </div>
+      {(!hideName || line) && (
+        <div>
+          {!hideName && (
+            <H dir="auto" class="profile-name">
+              {profile.displayName || 'Your name'}
+            </H>
+          )}
+          {line && <p class="muted">{line}</p>}
+        </div>
+      )}
       {profile.tags && profile.tags.length > 0 && (
         <ul class="chips" aria-label="Topics">
           {profile.tags.map((t) => (

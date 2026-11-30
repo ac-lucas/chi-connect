@@ -1,6 +1,7 @@
 // Today (F10, F11, F22): energy, the day plan with suggested breaks, invites and suggestions.
 // Data comes from storage through a live query, so every change (here, from a sync, or another tab) shows up
 // without anyone calling refresh. The day's rows, actions and forms live in ./today/.
+import { DayPicker } from '../ui/DayPicker';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Invite, ScheduleItem } from '../model/types';
 import { clockTime as clock, dayLabel, nextDay, onDay, overlaps, programDays, startOfDay, timeRangeSpoken } from '../program/program';
@@ -198,27 +199,19 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
 
       {upcoming && <EnergyPicker key={day} day={day} isToday={day === today} level={dayLevel} set={energySet} name={name} now={now} />}
 
-      {days.length > 1 && (
-        <div class="segmented" role="group" aria-label="Day">
-          {days.map((d) => (
-            <button key={d} type="button" aria-pressed={d === day} onClick={() => setDay(d)}>
-              {d === today ? 'Today' : dayLabel(d)}
-            </button>
-          ))}
-        </div>
-      )}
+      {days.length > 1 && <DayPicker days={days} day={day} onPick={setDay} />}
 
       {meetupNow?.invite && (
-        <section class="card stack shape-now" aria-labelledby="shape-now-heading">
+        <section class="card stack shape-now now-card" aria-labelledby="shape-now-heading">
           <h3 id="shape-now-heading">
             {meetupNow.item.start > now ? `Starting at ${clock(meetupNow.item.start)}` : 'On now'}: {inviteTitle(meetupNow.invite, meetupNow.invite.acceptedIds.map(nameOf))}
           </h3>
           <p>{meetupContext(meetupNow.item, meetupNow.invite)}</p>
           <p class="shape-line">
-            <DoodleBadge inviteId={meetupNow.invite.id} doodle={myDoodleOf(meetupNow.invite)} text="Look for your drawing" />
+            <DoodleBadge inviteId={meetupNow.invite.id} doodle={myDoodleOf(meetupNow.invite)} text="Look for this" />
           </p>
           <button type="button" class="button big" onClick={() => setShapeFor(meetupNow.invite!.id)}>
-            Hold up their drawing to find each other
+            Hold up their drawing
           </button>
           <div class="actions">
             <button type="button" class="button quiet" onClick={() => void hideShapePrompt(meetupNow.invite!.id)}>
@@ -280,7 +273,7 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
       ))}
 
       <section aria-labelledby="rhythm-heading" class="stack">
-        <h3 id="rhythm-heading">Your rhythm</h3>
+        <h3 id="rhythm-heading" class="section-label">Your rhythm</h3>
         {sessionsToday === 0 && (
           <div class="card stack">
             <p class="lede">Wide open. Nice.</p>

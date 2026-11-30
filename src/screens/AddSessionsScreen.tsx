@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CloseButton } from '../ui/CloseButton';
+import { DayPicker } from '../ui/DayPicker';
 import { knownTagById } from '../model/tags';
 import { dayLabel, MAX_RESULTS, overlaps, programDays, searchSessions, timeRange, timeRangeSpoken } from '../program/program';
 import { FORMAT_LABELS, type Program, type ProgramSession } from '../program/types';
@@ -84,13 +85,7 @@ export function AddSessionsScreen({ program, initialDay, onDone }: Props) {
         <ProgramNote program={program} />
       </div>
 
-      <div class="segmented" role="group" aria-label="Day">
-        {days.map((d) => (
-          <button key={d} type="button" aria-pressed={d === day} onClick={() => setDay(d)}>
-            {dayLabel(d)}
-          </button>
-        ))}
-      </div>
+      <DayPicker days={days} day={day} onPick={setDay} />
 
       <div class="field">
         <label for="session-search">Search by title, topic or room</label>

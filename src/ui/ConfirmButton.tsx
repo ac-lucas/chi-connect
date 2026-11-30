@@ -35,7 +35,7 @@ export function ConfirmButton({
 
   if (!confirming) {
     return (
-      <button type="button" class="button quiet" ref={trigger} aria-label={ariaLabel} onClick={() => (ask ? setConfirming(true) : void keepingFocus(onConfirm))}>
+      <button type="button" class="button danger-text" ref={trigger} aria-label={ariaLabel} onClick={() => (ask ? setConfirming(true) : void keepingFocus(onConfirm))}>
         {label}
       </button>
     );

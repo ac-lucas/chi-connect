@@ -90,7 +90,7 @@ export function InvitesPanel({ invites, items, relay, heldUntil, onAccepted, nee
 
   return (
     <section class="stack" aria-labelledby={invites.length > 0 ? 'invites-heading' : undefined} aria-label={invites.length > 0 ? undefined : 'Invites'}>
-      {invites.length > 0 && <h3 id="invites-heading">Invites ({invites.length})</h3>}
+      {invites.length > 0 && <h3 id="invites-heading" class="section-label">Invites ({invites.length})</h3>}
       {invites.map((i) => {
         // Anything already in the day at that time: a session, another meetup, or time you protected.
         const clash = items.find((s) => (s.type === 'session' || s.type === 'invite' || s.type === 'protected') && s.inviteId !== i.id && overlaps(s, i));

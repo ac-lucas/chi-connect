@@ -111,7 +111,7 @@ export function NotesSection({ connection: c, quickCapture }: Props) {
       {quickCapture && !captured && <section class="card stack quick-capture">{noteForm}</section>}
 
       <section class="stack" aria-labelledby="followups-heading">
-        <h3 id="followups-heading">Follow-ups</h3>
+        <h3 id="followups-heading" class="section-label">Follow-ups</h3>
         {follow.length === 0 ? (
           <p class="muted">Nothing to follow up yet.</p>
         ) : (
@@ -159,7 +159,7 @@ export function NotesSection({ connection: c, quickCapture }: Props) {
       </section>
 
       <section class="stack" aria-labelledby="notes-heading">
-        <h3 id="notes-heading">Your notes</h3>
+        <h3 id="notes-heading" class="section-label">Your notes</h3>
         {notes.length > 0 && (
           <ul class="notes">
             {notes.map((n) => (

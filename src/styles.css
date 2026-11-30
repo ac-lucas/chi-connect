@@ -1,33 +1,81 @@
 /* Design tokens and accessibility baseline: contrast, scalable text, visible focus, reduced motion.
    Contrast ratios are against --bg. Keep every pair at 4.5:1 or more for text, 3:1 for borders and focus. */
+/* Display face: Bricolage Grotesque (OFL-1.1, self-hosted from @fontsource-variable), Latin only, weight axis.
+   Titles, the hold-up word and big numbers only; everything else is the system font. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Palette: Three Rivers and Bridge Gold. River blue for links, outlines and secondary actions; gold fills the one
+   main action on a screen, "now", and highlights (never gold text on light). Ratios checked (WCAG 2.2):
+   light: fg 16.3, muted 6.3 (6.1 on gold-soft), accent 8.5 (9.3 on surface, 7.8 on soft), border 3.8, danger 6.0,
+   ink on gold 10.3, white on accent 9.3. dark: fg 16.3, muted 7.8+, accent 8.4+, border 3.55+, danger 7.2+,
+   ink on gold 11.1, focus 10.2+. */
 :root {
-  --bg: #fbfaf7;
+  --bg: #f7f5ef;
   --surface: #ffffff;
-  --fg: #172033;          /* ~15:1 */
-  --muted: #4a5568;       /* ~7:1 */
-  --accent: #1d4e5f;      /* ~8.7:1, deep teal */
+  --surface-2: #f0ede4;
+  --fg: #14181f;
+  --muted: #545b66;
+  --accent: #0e4d64;
   --accent-fg: #ffffff;
-  --accent-soft: #e3f0ef;
-  --border: #7b8597;      /* ~3.6:1 */
-  --danger: #a12828;      /* ~7:1 */
-  --focus: #b45309;
-  --radius: 0.75rem;
-  --space: 1rem;
+  --accent-soft: #e2eef1;
+  --gold: #ffb81c;
+  --on-gold: #14181f;
+  --gold-soft: #fff1cc;
+  --border: #757d89;      /* controls: 3.8:1 */
+  --line: #e3e1da;        /* decorative dividers on non-controls */
+  --danger: #b3261e;
+  --focus: #0e4d64;
+  --primary-edge: #14181f; /* gold on paper is 1.6:1, so the main button gets an ink edge */
+
+  /* Type */
+  --font-display: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --t-xs: 0.8125rem;
+  --t-sm: 0.9375rem;
+  --t-md: 1rem;
+  --t-row: 1.0625rem;
+  --t-lg: 1.25rem;
+  --t-xl: 2rem;
+  --t-display: clamp(2.5rem, 12vw, 4.5rem);
+
+  /* Space, radius, elevation */
+  --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem;
+  --r-sm: 0.5rem; --r-md: 0.875rem; --r-lg: 1.25rem;
+  --r-pill: 1.375rem; /* a full pill at 44px, a rounded rectangle when a label wraps */
+  --e1: 0 1px 2px rgb(20 24 31 / 0.06), 0 1px 1px rgb(20 24 31 / 0.04);
+  --e2: 0 6px 20px rgb(20 24 31 / 0.14);
+
+  --radius: var(--r-md);
+  --space: var(--s4);
   --min-target: 44px;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #10161f;
-    --surface: #18212d;
-    --fg: #eef2f6;
-    --muted: #b8c2cf;
-    --accent: #8fd3c8;
+    --bg: #0f1419;
+    --surface: #182029;
+    --surface-2: #1f2935;
+    --fg: #eef1f4;
+    --muted: #aab4bf;
+    --accent: #7cc4d8;
     --accent-fg: #0b1320;
-    --accent-soft: #1d3a3a;
-    --border: #6b7788;
-    --danger: #ff9b9b;
-    --focus: #fbbf24;
+    --accent-soft: #16323d;
+    --gold: #ffc23d;
+    --on-gold: #14181f;
+    --gold-soft: #2a2410;
+    --border: #6a7684;
+    --line: #253040;
+    --danger: #ff8a80;
+    --focus: #ffc23d;
+    --primary-edge: #ffc23d;
+    --e1: none;
+    --e2: 0 6px 20px rgb(0 0 0 / 0.5);
   }
 }
 
@@ -35,8 +83,8 @@ html {
   font-size: 100%;
   /* Keep a focused control clear of the fixed tab bar when the browser scrolls it into view (WCAG 2.4.11). */
   scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
-  /* The sticky ✕ on full screens sits at the top: keep focused controls clear of it (WCAG 2.4.11). */
-  scroll-padding-top: calc(4rem + env(safe-area-inset-top));
+  /* The sticky ✕ bar on full screens sits at the top: keep focused controls clear of it (WCAG 2.4.11). */
+  scroll-padding-top: calc(3.75rem + env(safe-area-inset-top));
 }
 *, *::before, *::after { box-sizing: border-box; }
 body {
@@ -47,8 +95,14 @@ body {
   overflow-wrap: break-word; /* long names and non-Latin text wrap instead of overflowing, without splitting ordinary words */
 }
 h1, h2, h3 { line-height: 1.25; margin: 0 0 0.5rem; }
-h2 { font-size: 1.5rem; }
-h3 { font-size: 1.125rem; }
+/* Screen titles: big and tight, in the display face. Card titles: bold. Section labels: small caps-style. */
+h2 { font-family: var(--font-display); font-size: var(--t-xl); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+h3 { font-size: var(--t-lg); font-weight: 800; }
+h3.section-label, .section-label {
+  font-family: inherit; font-size: var(--t-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--muted); margin-bottom: var(--s2);
+}
+strong, b { font-weight: 800; }
 p { margin: 0 0 0.75rem; }
 a { color: var(--accent); }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -65,10 +119,14 @@ a { color: var(--accent); }
 
 /* Layout */
 .app-header, main { padding: 0.75rem var(--space); max-width: 40rem; margin: 0 auto; }
-.app-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.app-name { font-size: 1.25rem; margin: 0; letter-spacing: 0.01em; }
+.app-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-bottom: 0; }
+/* A small wordmark until there's a logo: the screen title does the talking. */
+.app-name { font-family: var(--font-display); font-size: var(--t-xs); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; margin: 0; color: var(--muted); }
+.app-name img { display: block; height: 1.75rem; width: auto; }
 main { padding-bottom: 6rem; }
 .stack > * + * { margin-top: var(--space); }
+/* Sections on a screen get more room than the things inside them, so the groups read as groups. */
+.stack > section + section, .stack > section + .stack, .stack > .stack + section { margin-top: var(--s6); }
 
 /* Bottom navigation. Becomes part of the page flow on short screens (large text, landscape). */
 .tabbar {
@@ -94,27 +152,36 @@ main { padding-bottom: 6rem; }
 }
 
 /* Cards and text */
+/* Cards aren't controls, so a hairline and a soft shadow mark them (borders at 3:1 are for controls). */
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
   padding: var(--space);
+  box-shadow: var(--e1);
 }
 .muted { color: var(--muted); }
 .lede { font-size: 1.125rem; }
 
 /* Buttons */
 button, .button { font: inherit; }
+/* Three tiers everywhere: main (gold fill, ink edge), secondary (river outline), tertiary (text). */
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
   min-height: var(--min-target); padding: 0.5rem 1.125rem;
-  border-radius: 999px; border: 2px solid var(--accent);
-  background: var(--accent); color: var(--accent-fg);
-  font-weight: 600; cursor: pointer; text-decoration: none;
+  border-radius: var(--r-pill); border: 2px solid var(--primary-edge);
+  background: var(--gold); color: var(--on-gold);
+  font-weight: 800; cursor: pointer; text-decoration: none; text-align: center;
 }
-.button.secondary { background: transparent; color: var(--accent); }
-.button.quiet { background: transparent; border-color: transparent; color: var(--accent); text-decoration: underline; }
-.button:disabled { opacity: 0.6; cursor: not-allowed; }
+.button.secondary { background: transparent; color: var(--accent); border-color: var(--accent); font-weight: 600; }
+.button.quiet {
+  background: transparent; border-color: transparent; color: var(--accent); text-decoration: underline; font-weight: 600;
+  padding-inline: 0; min-width: var(--min-target);
+}
+.button.danger-text { background: transparent; border-color: transparent; color: var(--danger); font-weight: 600; padding-inline: 0; text-decoration: underline; }
+/* Disabled: a dashed outline and muted words, not a faded copy that looks broken. */
+.button:disabled { background: transparent; border: 2px dashed var(--border); color: var(--muted); cursor: not-allowed; }
+.button.quiet:disabled { border-color: transparent; text-decoration: none; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
 /* Forms */
@@ -126,10 +193,10 @@ button, .button { font: inherit; }
 input[type='text'], input[type='url'], input[type='search'], input[type='date'], textarea {
   font: inherit; color: var(--fg); background: var(--surface);
   min-height: var(--min-target); padding: 0.5rem 0.75rem;
-  border: 2px solid var(--border); border-radius: 0.5rem; width: 100%;
+  border: 2px solid var(--border); border-radius: var(--r-sm); width: 100%;
 }
 input[aria-invalid='true'] { border-color: var(--danger); }
-fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space); margin: 0; min-inline-size: 0; }
+fieldset { border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--space); margin: 0; min-inline-size: 0; }
 /* Grid and flex children may shrink below their longest word, so large text wraps instead of running off screen. */
 .day-row > *, .energy-option > *, .card > *, .actions > * { min-width: 0; }
 legend { font-weight: 700; padding: 0 0.25rem; }
@@ -141,12 +208,16 @@ legend { font-weight: 700; padding: 0 0.25rem; }
 .chip {
   display: inline-flex; align-items: center; gap: 0.375rem;
   min-height: var(--min-target); padding: 0.375rem 0.875rem;
-  border-radius: 999px; border: 2px solid var(--border);
+  border-radius: var(--r-pill); border: 2px solid var(--border);
   background: var(--surface); color: var(--fg);
   font: inherit; cursor: pointer; text-align: left;
 }
 .chip[aria-pressed='true'], .chip.selected { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
-.chip.static { cursor: default; }
+.chip.static, .tag {
+  /* Not tappable, so it doesn't look tappable: a soft fill, no outline, smaller. */
+  cursor: default; border: 0; background: var(--accent-soft); color: var(--fg);
+  border-radius: var(--r-sm); min-height: auto; padding: 0.25rem 0.625rem; font-size: var(--t-sm); font-weight: 600;
+}
 /* Disabled (topic limit reached): a dashed outline, so it doesn't look tappable. */
 .chip:disabled { border-style: dashed; color: var(--muted); cursor: not-allowed; }
 .chip .x { font-weight: 700; }
@@ -177,12 +248,12 @@ details summary { cursor: pointer; min-height: var(--min-target); display: flex;
 .details-body { padding-top: 0.5rem; }
 .label { font-weight: 600; }
 
-.six-code { font-size: 2.5rem; font-weight: 800; letter-spacing: 0.08em; margin: 0; font-variant-numeric: tabular-nums; }
+.six-code { font-family: var(--font-display); font-size: 2.75rem; font-weight: 800; letter-spacing: 0.08em; margin: 0; font-variant-numeric: tabular-nums; }
 .six-input { font-size: 1.75rem; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; max-width: 12rem; }
 .tab-count {
   position: absolute; top: 0.25rem; left: calc(50% + 0.5rem);
   min-width: 1.375rem; height: 1.375rem; padding: 0 0.3rem; border-radius: 999px;
-  background: var(--accent); color: var(--accent-fg); font-size: 0.8125rem; font-weight: 700; line-height: 1.375rem;
+  background: var(--gold); color: var(--on-gold); font-size: 0.8125rem; font-weight: 800; line-height: 1.375rem;
 }
 
 /* Today: energy and rhythm */
@@ -205,10 +276,10 @@ details summary { cursor: pointer; min-height: var(--min-target); display: flex;
 .day { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 .day-row {
   display: grid; grid-template-columns: 2rem 1fr; gap: 0.5rem 0.75rem; align-items: start;
-  padding: 0.75rem; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface);
+  padding: 0.75rem; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--e1);
   cursor: pointer; position: relative; overflow: hidden; touch-action: pan-y;
 }
-.day-row.is-break { border-style: dashed; background: transparent; }
+.day-row.is-break { border-color: transparent; background: transparent; box-shadow: none; }
 .day-row.is-protected { border-width: 2px; border-color: var(--accent); }
 .day-glyph { font-size: 1.25rem; text-align: center; line-height: 1.5; }
 .day-time { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -232,7 +303,6 @@ details summary { cursor: pointer; min-height: var(--min-target); display: flex;
   text-decoration: none; padding: 0.25rem 1rem; font-size: 0.9375rem;
 }
 .day-actions .button.quiet:hover { border-color: var(--accent); }
-.day-row.is-social .day-actions .button.quiet { background: var(--surface); }
 .day-actions .button[aria-pressed='true'] { font-weight: 800; text-decoration: none; border-color: var(--accent); }
 .heads-up { border-left: 6px solid var(--accent); }
 .sessions { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
@@ -313,10 +383,9 @@ select { font: inherit; color: var(--fg); background: var(--surface); min-height
 .note-foot { display: flex; justify-content: space-between; align-items: center; }
 textarea { font: inherit; color: var(--fg); background: var(--surface); padding: 0.5rem 0.75rem; border: 2px solid var(--border); border-radius: 0.5rem; width: 100%; }
 
-.shape-badge {
-  display: inline-flex; align-items: center; gap: 0.375rem; vertical-align: middle;
-  padding: 0.125rem 0.625rem 0.125rem 0.375rem; border-radius: 1em; font-weight: 800; max-width: 100%;
-}
+.shape-badge { display: inline-flex; align-items: center; gap: var(--s2); vertical-align: middle; font-weight: 600; color: var(--fg); }
+/* Not a button: a small drawing tile and plain words. */
+.shape-thumb { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: var(--r-sm); flex: none; }
 .shape-line { margin: 0; line-height: 2; }
 .shape-now { border: 3px solid var(--accent); }
 .shape-now h3 { margin: 0; }
@@ -373,18 +442,22 @@ fieldset > .select-all { margin-top: 0; }
 fieldset.stack > .select-all + .check { margin-top: 0.25rem; }
 
 /* ✕ at the top right of screens opened from the tabs. */
+/* Full screens: a slim sticky bar holding the ✕, with an edge once content scrolls under it. */
+.topbar-sentinel { height: 1px; margin-bottom: -1px; }
+.topbar {
+  position: sticky; top: 0; z-index: 5; display: flex; justify-content: flex-end; align-items: center;
+  margin: 0 calc(-1 * var(--space)); padding: calc(env(safe-area-inset-top, 0px) + 0.375rem) var(--space) 0.375rem;
+  background: var(--bg); transition: box-shadow 0.15s ease-out;
+}
+.topbar.scrolled { box-shadow: var(--e2); }
+.stack > .topbar-sentinel + .topbar, .topbar + * { margin-top: 0 !important; }
 .close-x {
-  float: right; margin: 0 0 0.5rem 0.75rem;
   width: var(--min-target); height: var(--min-target); border-radius: 999px;
   border: 2px solid var(--border); background: var(--surface); color: var(--fg);
-  font: inherit; font-size: 1.125rem; font-weight: 700; cursor: pointer;
+  font: inherit; font-size: 1.125rem; font-weight: 800; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
-  /* Stays in reach on long screens (Add sessions), so leaving never means scrolling back up. */
-  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 0.5rem); z-index: 5;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
 }
 .close-x:hover { border-color: var(--accent); }
-.close-x + * { margin-top: 0 !important; }
 
 /* Your week: small stat tiles side by side. */
 .recap-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; }
@@ -401,7 +474,7 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
 .inline-confirm > span { flex-basis: 100%; }
 
 /* Meetup doodles (F27) */
-.shape-badge .doodle-graphic { flex: none; overflow: visible; }
+.shape-thumb .doodle-graphic { flex: none; overflow: visible; }
 .doodle-pad-wrap { gap: 0.5rem; }
 .doodle-prompt { margin: 0; }
 .doodle-pad {
@@ -490,3 +563,29 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
 .intro-dots span.on { background: var(--accent); width: 1.5rem; border-radius: 999px; }
 .intro-actions { flex-direction: column; align-items: stretch; }
 @keyframes intro-in { from { opacity: 0; transform: translateY(0.5rem); } to { opacity: 1; transform: none; } }
+
+/* Settings-style list (You): full-width rows with a chevron, divided by hairlines. */
+.list-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.list-rows li { border-bottom: 1px solid var(--line); }
+.list-rows button {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s3); width: 100%;
+  min-height: 3.25rem; padding: var(--s2) 0; background: none; border: 0; color: var(--fg);
+  font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.list-rows .chev { color: var(--muted); font-size: 1.5rem; line-height: 1; }
+.profile-name { font-family: var(--font-display); }
+
+/* Day picker: weekday over date, equal columns (wraps 3 + 2 at large text). */
+.day-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr)); gap: var(--s1); }
+.day-picker button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem;
+  min-height: 3.5rem; padding: var(--s2) var(--s1); border-radius: var(--r-md);
+  border: 2px solid transparent; background: transparent; color: var(--fg); font: inherit; cursor: pointer;
+}
+.day-picker button:hover { border-color: var(--border); }
+.day-picker .dp-wd { font-size: var(--t-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.day-picker .dp-num { font-family: var(--font-display); font-size: var(--t-lg); font-weight: 800; line-height: 1; }
+.day-picker button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.day-picker button[aria-pressed='true'] .dp-wd { color: var(--accent-fg); text-decoration: underline; text-underline-offset: 0.2em; }
+/* The meetup happening now or next: gold tint and a gold rail, the one thing on Today that leads. */
+.now-card { background: var(--gold-soft); border-left: 6px solid var(--gold); }

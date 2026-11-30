@@ -117,7 +117,7 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
         </>
       )}
       <section class="stack" aria-labelledby="fu-all">
-        <h3 id="fu-all">Follow-ups</h3>
+        <h3 id="fu-all" class="section-label">Follow-ups</h3>
         {followUps.length === 0 ? (
           <p class="muted">None yet. Add them on someone’s page.</p>
         ) : (
@@ -151,7 +151,7 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
       </section>
 
       <section class="stack" aria-labelledby="take-heading">
-        <h3 id="take-heading">Take it with you</h3>
+        <h3 id="take-heading" class="section-label">Take it with you</h3>
         <p>
           <strong>Export what you want to keep.</strong> Drawbridge keeps everything only on this phone, and browsers can clear a
           site’s data, for example after a while without a visit. Nothing is backed up anywhere else.

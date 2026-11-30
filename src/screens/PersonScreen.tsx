@@ -119,11 +119,11 @@ export function PersonScreen({ connection: c, myTags, justConnected, relay, prog
 
       {/* Sent by six-digit code: there's no card to show until they say yes. */}
       {!c.awaitingCard && <SharedTopics mine={myTags} theirs={c.profile.tags} name={name} />}
-      {!c.awaitingCard && <ProfileCard profile={c.profile} />}
+      {!c.awaitingCard && <ProfileCard profile={c.profile} hideName />}
 
       {c.state === 'connected' && !quiet && (
         <section class="stack-tight" aria-labelledby="talk-heading">
-          <h3 id="talk-heading">Things to talk about</h3>
+          <h3 id="talk-heading" class="section-label">Things to talk about</h3>
           <ul class="openers">
             {personOpeners({
               // Community tags (Student, Here solo) get their own openers; the topic lines are for topics.
@@ -177,7 +177,7 @@ export function PersonScreen({ connection: c, myTags, justConnected, relay, prog
 
       {c.state === 'connected' && (
         <section class="stack" aria-labelledby="share-heading">
-          <h3 id="share-heading">Sessions</h3>
+          <h3 id="share-heading" class="section-label">Sessions</h3>
           <label class="check">
             <input type="checkbox" checked={c.scheduleSharing} onChange={(e) => void toggleSharing(e.currentTarget.checked)} />
             <span>Let {name} see which sessions I’ve saved</span>

@@ -50,7 +50,7 @@ export function PeopleScreen({ connections, myTags, onConnect, onOpen }: Props) 
 
       {requests.length > 0 && (
         <section aria-labelledby="requests" class="stack">
-          <h3 id="requests">Want to connect ({requests.length})</h3>
+          <h3 id="requests" class="section-label">Want to connect ({requests.length})</h3>
           <p class="hint">Say yes when you’re ready. If you don’t, they’re never told.</p>
           <ul class="people">{requests.map(row)}</ul>
         </section>
@@ -63,14 +63,14 @@ export function PeopleScreen({ connections, myTags, onConnect, onOpen }: Props) 
         </div>
       ) : (
         <section aria-labelledby="your-people" class="stack">
-          <h3 id="your-people">Your people ({real.length})</h3>
+          <h3 id="your-people" class="section-label">Your people ({real.length})</h3>
           <ul class="people">{real.map(row)}</ul>
         </section>
       )}
 
       {waiting.length > 0 && (
         <section aria-labelledby="waiting" class="stack">
-          <h3 id="waiting">Requests you’ve sent ({waiting.length})</h3>
+          <h3 id="waiting" class="section-label">Requests you’ve sent ({waiting.length})</h3>
           <ul class="people">{waiting.map(row)}</ul>
         </section>
       )}

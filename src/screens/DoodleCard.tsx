@@ -46,8 +46,10 @@ export function DoodleGraphic({ doodle, size, label }: { doodle: Doodle; size?: 
 export function DoodleBadge({ inviteId, doodle, text }: { inviteId: string; doodle: Doodle; text: string }) {
   const c = doodleColor(inviteId);
   return (
-    <span class="shape-badge" style={{ background: c.bg, color: c.fg }}>
-      <DoodleGraphic doodle={doodle} size="1.75em" />
+    <span class="shape-badge">
+      <span class="shape-thumb" style={{ background: c.bg, color: c.fg }}>
+        <DoodleGraphic doodle={doodle} size="2rem" />
+      </span>
       <span>{text}</span>
     </span>
   );
