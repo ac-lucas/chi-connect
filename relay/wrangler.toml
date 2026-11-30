@@ -1,5 +1,5 @@
 # Cloudflare Workers config for the relay. Check field names against current Wrangler docs (verify).
-name = "pebble-relay"
+name = "drawbridge-relay"
 main = "src/worker.ts"
 compatibility_date = "2026-10-01"
 
@@ -16,15 +16,11 @@ class_name = "HomeObject"
 name = "CODES"
 class_name = "CodesObject"
 
+# A fresh worker (renamed from the pre-launch "pebble-relay" on Nov 29, 2026): one migration that creates the
+# per-device homes and code shards. The old worker's v1/v2 history doesn't apply here.
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["RelayObject"]
-
-# v2: per-device homes and code shards replace the single global object (pre-launch: its test data is dropped).
-[[migrations]]
-tag = "v2"
 new_sqlite_classes = ["HomeObject", "CodesObject"]
-deleted_classes = ["RelayObject"]
 
 [vars]
 # Browser origins allowed to call the relay. Update when the site name changes.

@@ -86,7 +86,7 @@ const day = (t: number) => {
 const stamp = (t: number) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
 export function toIcs(followUps: FollowUp[], connections: Connection[], now = Date.now()): string {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pebble//Follow-ups//EN', 'CALSCALE:GREGORIAN'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Drawbridge//Follow-ups//EN', 'CALSCALE:GREGORIAN'];
   for (const f of followUps) {
     if (!f.due || f.done) continue;
     const who = connections.find((c) => c.id === f.connectionId)?.profile.displayName;
@@ -94,7 +94,7 @@ export function toIcs(followUps: FollowUp[], connections: Connection[], now = Da
     next.setDate(next.getDate() + 1);
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${f.id}@pebble`,
+      `UID:${f.id}@drawbridge`,
       `DTSTAMP:${stamp(now)}`,
       `DTSTART;VALUE=DATE:${day(f.due)}`,
       `DTEND;VALUE=DATE:${day(next.getTime())}`,

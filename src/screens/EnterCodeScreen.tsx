@@ -14,7 +14,7 @@ const QrScanner = lazy(() => import('../connect/QrScanner').then((m) => ({ defau
 const SCAN_PROBLEMS: Record<string, string> = {
   expired: 'That code has expired. Ask them to open Share again.',
   'newer-version': 'Their app is a newer version. Reload this page and try again.',
-  'older-version': 'Their app needs an update. Ask them to reload Pebble, then share again.',
+  'older-version': 'Their app needs an update. Ask them to reload Drawbridge, then share again.',
   'face-to-face': 'That’s an older kind of code. Ask them to open Share.',
   own: 'That’s your own code. Scan theirs instead.',
 };
@@ -85,7 +85,7 @@ export function EnterCodeScreen({ relay, onFound, onCancel }: Props) {
     } catch (e) {
       lastBad.current = text;
       const key = e instanceof DecodeError ? e.problem : (e as Error).message;
-      setScanProblem(SCAN_PROBLEMS[key] ?? 'That isn’t a Pebble code. Ask them to open Share.'); // role=alert: read once
+      setScanProblem(SCAN_PROBLEMS[key] ?? 'That isn’t a Drawbridge code. Ask them to open Share.'); // role=alert: read once
       return false;
     }
   }

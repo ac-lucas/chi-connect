@@ -162,8 +162,8 @@ export async function deliverInvite(
 async function simulatedYes(inviteId: string, who: Connection) {
   const inv = await getInvite(inviteId);
   if (!inv || inv.status === 'canceled' || inv.acceptedIds.includes(who.id)) return;
-  // Demo people "draw" a generated doodle.
-  const guestDoodles = { ...inv.guestDoodles, [who.id]: encodeDoodle(generateDoodle(`${inviteId}:${who.id}`)) };
+  // Demo people "skip drawing", so they get a picked one (the app says so on the card).
+  const guestDoodles = { ...inv.guestDoodles, [who.id]: encodeDoodle(skipDoodle()) };
   await putInvite({ ...inv, acceptedIds: [...inv.acceptedIds, who.id], guestDoodles, simulated: true }); // open screens update by themselves
 }
 

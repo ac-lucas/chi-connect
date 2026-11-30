@@ -45,12 +45,12 @@ interface Mine {
 }
 
 const PROBLEMS: Record<DecodeProblem | 'own' | 'regular' | 'not-ready', string> = {
-  'not-ready': 'Your own code isn’t ready, so face-to-face can’t finish here. Reload Pebble and try again.',
-  'too-long': 'That isn’t a Pebble code.',
-  'not-a-code': 'That isn’t a Pebble code.',
+  'not-ready': 'Your own code isn’t ready, so face-to-face can’t finish here. Reload Drawbridge and try again.',
+  'too-long': 'That isn’t a Drawbridge code.',
+  'not-a-code': 'That isn’t a Drawbridge code.',
   unreadable: 'Couldn’t read that code. Ask them to open a fresh one.',
   'newer-version': 'Their app is a newer version. Reload this page and try again.',
-  'older-version': 'Their app needs an update. Ask them to reload Pebble, then show a fresh code.',
+  'older-version': 'Their app needs an update. Ask them to reload Drawbridge, then show a fresh code.',
   expired: 'That code has expired. Ask them to open a fresh one.',
   own: 'That’s your own code. Scan theirs instead.',
   regular: 'That code is for connecting at a distance, which isn’t switched on yet. Try face to face.',
@@ -251,7 +251,7 @@ export function ConnectScreen({ profile, relay, initialCode, onOneWayCode, onCon
 
       {!cryptoOk && (
         <p class="error" role="alert">
-          Connecting needs a secure connection. Open Pebble from its https address.
+          Connecting needs a secure connection. Open Drawbridge from its https address.
         </p>
       )}
 
@@ -327,7 +327,7 @@ export function ConnectScreen({ profile, relay, initialCode, onOneWayCode, onCon
             myCode ??
             (makeFailed ? (
               <p class="error" role="alert">
-                Couldn’t make your code on this device. Reload Pebble and try again, or scan theirs instead.
+                Couldn’t make your code on this device. Reload Drawbridge and try again, or scan theirs instead.
               </p>
             ) : (
               <p class="muted">Making your code…</p>

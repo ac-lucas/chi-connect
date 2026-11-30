@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'preact/compat';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ConnectPayload } from './connect/payload';
 import { relayFromEnv } from './relay/transport';
 import { createProfile, draftFromProfile, emptyDraft, updateProfile, type ProfileDraft } from './model/profile';
@@ -26,6 +26,8 @@ import { Announcer } from './ui/Announcer';
 type Tab = 'today' | 'people' | 'me';
 type Screen =
   | { kind: 'tabs' }
+  /** Making your profile, opened when something needs it (connecting, inviting, saying yes). */
+  | { kind: 'setup'; reason: string }
   | { kind: 'edit' }
   | { kind: 'connect'; code?: string }
   | { kind: 'share' }
@@ -44,6 +46,7 @@ const ShareCodeScreen = lazy(() => import('./screens/ShareCodeScreen').then((m) 
 
 /** Page titles per screen (WCAG 2.4.2), so tabs, history and screen readers say where you are. */
 const SCREEN_TITLES: Record<Exclude<Screen['kind'], 'tabs'>, string> = {
+  setup: 'Set up',
   edit: 'Edit profile',
   connect: 'Connect',
   share: 'Share',
@@ -89,18 +92,22 @@ export function App() {
   // Kept current by storage change notices: new connections, accepts and removals show up by themselves.
   const connections = useLive(listConnections, ['connections']) ?? [];
   useRelaySync(relay, !!profile);
+  /** What to do once the profile exists, when setup was opened by something that needs it. */
+  const afterSetup = useRef<(() => void) | null>(null);
+  /** An invite someone was saying yes to when setup opened: Today reopens its drawing. */
+  const [resumeYes, setResumeYes] = useState<string | null>(null);
 
-
-  // Trying the app on the preview program: start with the ready-made demo schedule (labeled Sample), once.
+  // Trying the app on the preview program: start with the ready-made demo schedule, once. No profile needed:
+  // people can look around, plan a day and set their energy before they say who they are.
   useEffect(() => {
-    if (!profile || program?.shiftedFrom === undefined) return;
+    if (profile === undefined || program?.shiftedFrom === undefined) return;
     void seedDemoScheduleOnce(demoScheduleItems(program)).catch(() => {});
-  }, [program, !!profile]);
+  }, [program, profile === undefined]);
 
   useEffect(() => {
     getProfile()
       .then(async (p) => {
-        if (p) await seedDemoOnce().catch(() => {});
+        await seedDemoOnce().catch(() => {});
         setProfile(p);
       })
       .catch(() => setLoadError(true));
@@ -113,12 +120,12 @@ export function App() {
   }, []);
 
 
-  // A code from a link opens the connect screen once there is a profile to connect with.
+  // A code from a link opens the connect screen, after setup if there's no profile to connect with yet.
   useEffect(() => {
-    if (profile && pendingCode) {
-      setScreen({ kind: 'connect', code: pendingCode });
-      setPendingCode(undefined);
-    }
+    if (profile === undefined || !pendingCode) return;
+    const code = pendingCode;
+    setPendingCode(undefined);
+    withProfile('To connect, they need to know who you are.', () => setScreen({ kind: 'connect', code }));
   }, [profile, pendingCode]);
 
   // Browser and phone Back close the open screen instead of leaving the app. Each screen opened from the tabs adds
@@ -126,41 +133,60 @@ export function App() {
   // entry holds only a marker, never the screen's content (which can include other people's profiles and keys):
   // browsers may keep session history on disk to restore tabs (verify per browser). No URL changes, no routing.
   function setScreen(s: Screen) {
-    const depth: number = history.state?.pebbleDepth ?? 0;
+    const depth: number = history.state?.drawbridgeDepth ?? 0;
     if (s.kind === 'tabs') {
       if (depth > 0) history.go(-depth); // the popstate that follows sets the tabs too
       setScreenState(s);
       return;
     }
-    if (depth === 0) history.pushState({ pebbleDepth: 1 }, '');
+    if (depth === 0) history.pushState({ drawbridgeDepth: 1 }, '');
     setScreenState(s);
   }
   useEffect(() => {
     // Reloaded while a screen was open: that screen is gone, so drop its marker.
-    if (history.state?.pebbleDepth) history.replaceState(null, '');
+    if (history.state?.drawbridgeDepth) history.replaceState(null, '');
     const onPop = (e: PopStateEvent) => {
       // Back to the tabs entry: close the screen. Forward onto a screen's entry: its content isn't kept, so go
       // straight back to the tabs.
-      if (e.state?.pebbleDepth) history.back();
+      if (e.state?.drawbridgeDepth) history.back();
       else setScreenState({ kind: 'tabs' });
     };
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    // Escape closes an open screen too, the same way Back does. Something that handled it first (a full-screen
+    // card, a field that clears) wins: it calls preventDefault, or the key lands in a field that has text.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || !history.state?.drawbridgeDepth) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) && t.value) return;
+      history.back();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   async function handleCreate(d: ProfileDraft) {
     const p = createProfile(d);
     await saveProfile(p); // the only step that has to work
     void requestPersistentStorage();
-    // Demo people are a nice-to-have: never let them stop someone getting in.
-    try {
-      await seedDemoOnce();
-    } catch {
-      // Try again on the next open.
-    }
     setProfile(p);
-    setTab('today');
     announce(`You’re set up, ${p.displayName}.`);
+    const then = afterSetup.current;
+    afterSetup.current = null;
+    if (then) then();
+    else setScreen({ kind: 'tabs' });
+  }
+
+  /**
+   * Run `then` now if there's a profile; otherwise open setup first (with a close button) and run it after.
+   * Connecting, inviting and answering invites need it, since other people see your name.
+   */
+  function withProfile(reason: string, then: () => void) {
+    if (profile) return then();
+    afterSetup.current = then;
+    setScreen({ kind: 'setup', reason });
   }
 
   async function handleUpdate(d: ProfileDraft) {
@@ -182,19 +208,46 @@ export function App() {
   if (loadError) {
     body = (
       <div class="card stack" role="alert">
-        <p class="lede">This browser won’t let Pebble store anything.</p>
+        <p class="lede">This browser won’t let Drawbridge store anything.</p>
         <p>Private browsing can block storage. Try a regular window.</p>
       </div>
     );
   } else if (profile === undefined) {
     body = <p class="muted">Loading…</p>;
-  } else if (profile === null) {
-    body = <ProfileEditor mode="create" initial={emptyDraft()} onSave={handleCreate} />;
-  } else if (screen.kind === 'edit') {
+  } else if (screen.kind === 'setup') {
+    body = (
+      <ProfileEditor
+        mode="create"
+        initial={emptyDraft()}
+        reason={screen.reason}
+        onSave={handleCreate}
+        onCancel={() => {
+          afterSetup.current = null;
+          setScreen({ kind: 'tabs' });
+        }}
+      />
+    );
+  } else if (profile === null && screen.kind === 'tabs' && tab !== 'today') {
+    body = (
+      <div class="card stack">
+        <h2>{tab === 'people' ? 'Your people' : 'You'}</h2>
+        <p class="lede">{tab === 'people' ? 'Set up your profile to connect with people.' : 'Set up your profile when you’re ready.'}</p>
+        <p>Only your name is required. It stays on this phone, and you choose what people see.</p>
+        <div class="actions">
+          <button type="button" class="button" onClick={() => withProfile('People see your name when you connect.', () => setScreen({ kind: 'tabs' }))}>
+            Set up your profile
+          </button>
+        </div>
+      </div>
+    );
+  } else if (profile === null && screen.kind !== 'tabs' && screen.kind !== 'sessions') {
+    // Every other screen needs a profile; setup is the way in.
+    body = <p class="muted">Loading…</p>;
+  } else if (profile && screen.kind === 'edit') {
     body = (
       <ProfileEditor mode="edit" initial={draftFromProfile(profile)} onSave={handleUpdate} onCancel={() => setScreen({ kind: 'tabs' })} />
     );
-  } else if (screen.kind === 'connect') {
+  } else if (profile && screen.kind === 'connect') {
     body = (
       <ConnectScreen
         profile={profile}
@@ -208,11 +261,11 @@ export function App() {
         }}
       />
     );
-  } else if (screen.kind === 'share' && relay) {
+  } else if (profile && screen.kind === 'share' && relay) {
     body = <ShareCodeScreen profile={profile} relay={relay} onDone={() => goTab('people')} />;
-  } else if (screen.kind === 'enter-code' && relay) {
+  } else if (profile && screen.kind === 'enter-code' && relay) {
     body = <EnterCodeScreen relay={relay} onFound={(theirs) => setScreen({ kind: 'request', theirs })} onCancel={() => goTab('people')} />;
-  } else if (screen.kind === 'request' && relay) {
+  } else if (profile && screen.kind === 'request' && relay) {
     body = (
       <RequestScreen
         profile={profile}
@@ -225,7 +278,7 @@ export function App() {
         }}
       />
     );
-  } else if (screen.kind === 'person') {
+  } else if (profile && screen.kind === 'person') {
     body = (
       <PersonById
         id={screen.id}
@@ -237,11 +290,11 @@ export function App() {
         onRemoved={() => goTab('people')}
       />
     );
-  } else if (screen.kind === 'catchup') {
+  } else if (profile && screen.kind === 'catchup') {
     body = <CatchUpScreen onBack={() => goTab('me')} />;
-  } else if (screen.kind === 'recap' && program) {
+  } else if (profile && screen.kind === 'recap' && program) {
     body = <RecapScreen program={program} onBack={() => goTab('me')} />;
-  } else if (screen.kind === 'invite') {
+  } else if (profile && screen.kind === 'invite') {
     body = (
       <InviteScreen
         me={profile.displayName}
@@ -259,29 +312,40 @@ export function App() {
   } else if (tab === 'today') {
     body = program ? (
       <TodayScreen
-        name={profile.displayName}
+        name={profile?.displayName ?? ''}
         program={program}
         relay={relay}
-        myTopics={profile.tags.map((t) => t.key)}
+        myTopics={(profile?.tags ?? []).map((t) => t.key)}
+        needsProfile={!profile}
+        onYesNeedsProfile={(id) => withProfile('To say yes, they need to know who you are.', () => {
+          setScreen({ kind: 'tabs' });
+          setResumeYes(id);
+        })}
+        resumeYes={resumeYes}
+        onResumed={() => setResumeYes(null)}
+        onConnect={() => withProfile('To connect, they need to know who you are.', () => {
+          setTab('people');
+          setScreen({ kind: 'connect' });
+        })}
         day={todayDay}
         onDayChange={setTodayDay}
         highlight={highlight}
         onHighlightShown={() => setHighlight(null)}
         onRecap={() => setScreen({ kind: 'recap' })}
         onAddSessions={(day) => setScreen({ kind: 'sessions', day })}
-        onInvite={(draft) => setScreen({ kind: 'invite', draft })}
+        onInvite={(draft) => withProfile('People you invite see your name.', () => setScreen({ kind: 'invite', draft }))}
       />
     ) : (
       programFailed ? (
         <div class="card stack" role="status">
           <p class="lede">The program hasn’t loaded yet.</p>
-          <p>Pebble needs a connection the first time, to download it. It’ll try again when you come back to the app.</p>
+          <p>Drawbridge needs a connection the first time, to download it. It’ll try again when you come back to the app.</p>
         </div>
       ) : (
         <p class="muted">Loading the program…</p>
       )
     );
-  } else if (tab === 'people') {
+  } else if (profile && tab === 'people') {
     body = (
       <PeopleScreen
         connections={connections}
@@ -292,7 +356,7 @@ export function App() {
         onEnterCode={relay ? () => setScreen({ kind: 'enter-code' }) : undefined}
       />
     );
-  } else {
+  } else if (profile) {
     body = (
       <MeScreen
         profile={profile}
@@ -304,12 +368,12 @@ export function App() {
     );
   }
 
-  const pageTitle = profile === null ? 'Set up' : profile === undefined ? '' : screen.kind === 'tabs' ? TAB_TITLES[tab] : SCREEN_TITLES[screen.kind];
+  const pageTitle = profile === undefined ? '' : screen.kind === 'tabs' ? TAB_TITLES[tab] : SCREEN_TITLES[screen.kind];
   useEffect(() => {
-    document.title = pageTitle ? `${pageTitle} · Pebble` : 'Pebble';
+    document.title = pageTitle ? `${pageTitle} · Drawbridge` : 'Drawbridge';
   }, [pageTitle]);
 
-  const showTabs = profile && (screen.kind === 'tabs' || screen.kind === 'person' || screen.kind === 'catchup' || screen.kind === 'recap');
+  const showTabs = profile !== undefined && !loadError && (screen.kind === 'tabs' || screen.kind === 'person' || screen.kind === 'catchup' || screen.kind === 'recap');
   const requestCount = connections.filter((c) => c.state === 'pending-received').length;
 
   return (
@@ -318,7 +382,7 @@ export function App() {
         Skip to content
       </a>
       <header class="app-header">
-        <h1 class="app-name">Pebble</h1>
+        <h1 class="app-name">Drawbridge</h1>
       </header>
       <main id="main" tabIndex={-1}>
         <Suspense fallback={<p class="muted">Loading…</p>}>{body}</Suspense>

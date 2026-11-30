@@ -9,8 +9,8 @@ import { fromBase64Url, toBase64Url } from '../connect/base64url';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder('utf-8', { fatal: true });
-const HKDF_SALT = enc.encode('pebble-v1');
-const CODE_SALT = enc.encode('pebble-code-v1');
+const HKDF_SALT = enc.encode('drawbridge-v1');
+const CODE_SALT = enc.encode('drawbridge-code-v1');
 const CODE_ITERATIONS = 150_000;
 /** Plaintext size cap for anything we open. */
 export const MAX_PLAINTEXT_BYTES = 8 * 1024;
@@ -23,7 +23,7 @@ export type KeyPurpose = 'hello' | 'msg';
  * to the relay. Must match homeIdFor in relay/src/core.ts.
  */
 export async function homeIdFor(token: string): Promise<string> {
-  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`pebble-home-v1:${token}`)));
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`drawbridge-home-v1:${token}`)));
   return toBase64Url(h.slice(0, 16));
 }
 

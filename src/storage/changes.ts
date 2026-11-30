@@ -13,7 +13,7 @@ let queued = false;
 const channel: BroadcastChannel | null = (() => {
   try {
     if (typeof BroadcastChannel === 'undefined') return null;
-    const c = new BroadcastChannel('pebble-changes');
+    const c = new BroadcastChannel('drawbridge-changes');
     (c as unknown as { unref?: () => void }).unref?.(); // don't keep test runners alive
     return c;
   } catch {

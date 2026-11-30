@@ -70,13 +70,25 @@ export function pickLine(situation: Situation, key: string): string {
   return list[h % list.length]!;
 }
 
+/** Openers for a community tag you share (keys from COMMUNITY_TAGS in ./tags). */
+const COMMUNITY_OPENERS: Record<string, string> = {
+  'first-time': 'First time here for both of you. What’s surprised you so far?',
+  student: 'You’re both students. What are you working on?',
+  industry: 'You’re both in industry. What brought you here?',
+  academia: 'You’re both in academia. What are you working on at the moment?',
+  solo: 'You’re both here solo. Want to grab lunch?',
+};
+
 /**
  * Things to talk about with one person (shown on their page). Built only from what they chose to share and your
  * own plans: a topic you share, one of theirs, a session you're both going to, then a general line. At most three.
  */
-export function personOpeners(o: { shared: string[]; theirs: string[]; bothSessions: string[]; key: string }): string[] {
+export function personOpeners(o: { shared: string[]; theirs: string[]; bothSessions: string[]; key: string; community?: string[] }): string[] {
   const out: string[] = [];
   const short = (t: string) => (t.length > 50 ? `${t.slice(0, 47).trimEnd()}…` : t);
+  // Something you have in common as people (both first-timers, both here solo) comes first: it's the easiest opener.
+  const together = (o.community ?? []).map((k) => COMMUNITY_OPENERS[k]).find(Boolean);
+  if (together) out.push(together);
   if (o.shared[0]) out.push(`You’re both into ${o.shared[0]}. What got you into it?`);
   const other = o.theirs.find((t) => !o.shared.includes(t));
   if (other) out.push(`What are you working on in ${other} at the moment?`);

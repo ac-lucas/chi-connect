@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Program } from '../program/types';
 import { nextDay, startOfDay } from '../program/program';
 import { busyFrom, planDay } from '../schedule/breaks';
-import { energyToday } from '../schedule/energy';
+import { energyForDay } from '../schedule/energy';
 import { buildRecap, recapText, type Recap } from '../schedule/recap';
 import { getSetting, listAllNotes, listAllSchedule, listCatchUp, listConnections, listFollowUps, listInvites, putFollowUp } from '../storage/db';
 import type { Connection, FollowUp } from '../model/types';
@@ -22,7 +22,8 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
     void (async () => {
       const items = await listAllSchedule();
       const skipped = new Set((await getSetting('skippedBreaks')) ?? []);
-      const level = energyToday(await getSetting('energy')).level;
+      const legacy = await getSetting('energy');
+      const energyDays = await getSetting('energyDays');
       // Breathers that have already happened, across the days you planned.
       const days = [...new Set(items.filter((i) => i.type === 'session').map((i) => startOfDay(i.start)))];
       const invites = await listInvites();
@@ -30,7 +31,7 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
       let breathers = 0;
       for (const d of days) {
         const busy = busyFrom(items.filter((i) => i.start >= d && i.start < nextDay(d)), mealInvites);
-        breathers += planDay(busy, d, level, undefined, skipped).breaks.filter((b) => b.end < Date.now()).length;
+        breathers += planDay(busy, d, energyForDay(energyDays, legacy, d).level, undefined, skipped).breaks.filter((b) => b.end < Date.now()).length;
       }
       setRecap(buildRecap(program, items, invites, await listConnections(), await listCatchUp(), breathers));
     })();
@@ -152,18 +153,18 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
       <section class="stack" aria-labelledby="take-heading">
         <h3 id="take-heading">Take it with you</h3>
         <p>
-          <strong>Export what you want to keep.</strong> Pebble keeps everything only on this phone, and browsers can clear a
+          <strong>Export what you want to keep.</strong> Drawbridge keeps everything only on this phone, and browsers can clear a
           site’s data, for example after a while without a visit. Nothing is backed up anywhere else.
         </p>
         <p class="hint">Files made on this phone, from your own data. Only what each person chose to share is included.</p>
         <div class="actions">
-          <button type="button" class="button secondary" onClick={async () => download('pebble-contacts.vcf', 'text/vcard', toVCard(await listConnections(), await listAllNotes()))}>
+          <button type="button" class="button secondary" onClick={async () => download('drawbridge-contacts.vcf', 'text/vcard', toVCard(await listConnections(), await listAllNotes()))}>
             Contacts (vCard)
           </button>
           <button
             type="button"
             class="button secondary"
-            onClick={async () => download('pebble-people.csv', 'text/csv', toCsv(await listConnections(), await listAllNotes(), await listFollowUps()))}
+            onClick={async () => download('drawbridge-people.csv', 'text/csv', toCsv(await listConnections(), await listAllNotes(), await listFollowUps()))}
           >
             Spreadsheet (CSV)
           </button>
@@ -171,7 +172,7 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
             type="button"
             class="button secondary"
             disabled={!followUps.some((f) => f.due && !f.done)}
-            onClick={async () => download('pebble-follow-ups.ics', 'text/calendar', toIcs(await listFollowUps(), await listConnections()))}
+            onClick={async () => download('drawbridge-follow-ups.ics', 'text/calendar', toIcs(await listFollowUps(), await listConnections()))}
           >
             Follow-up reminders (calendar)
           </button>
@@ -179,7 +180,7 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
             type="button"
             class="button secondary"
             disabled={!recap || recap.catchUp === 0}
-            onClick={async () => download('pebble-catch-up.csv', 'text/csv', toCatchUpCsv(await listCatchUp()))}
+            onClick={async () => download('drawbridge-catch-up.csv', 'text/csv', toCatchUpCsv(await listCatchUp()))}
           >
             Sessions you missed, with papers (CSV)
           </button>

@@ -189,7 +189,7 @@ function densify(line: Local, step = 0.12): Local {
 
 /** Which shapes and layout a seed makes (the same on every phone). Exposed for tests. */
 export function doodleRecipe(seed: string): { layout: number; shapes: string[] } {
-  const r = seeded(`pebble-doodle-v2:${seed}`);
+  const r = seeded(`drawbridge-doodle-v2:${seed}`);
   const layout = Math.floor(r() * LAYOUTS.length);
   const pool = [...SHAPE_NAMES];
   const shapes: string[] = [];
@@ -205,7 +205,7 @@ export function doodleRecipe(seed: string): { layout: number; shapes: string[] }
  */
 export function generateDoodle(seed: string): Doodle {
   const { layout, shapes } = doodleRecipe(seed);
-  const r = seeded(`pebble-doodle-v2-hand:${seed}`);
+  const r = seeded(`drawbridge-doodle-v2-hand:${seed}`);
   const out: Point[][] = [];
   shapes.forEach((name, i) => {
     const [cx, cy, scale] = LAYOUTS[layout]![i]!;
@@ -226,6 +226,135 @@ export function generateDoodle(seed: string): Doodle {
     }
   });
   return out.slice(0, DOODLE_LIMITS.strokes);
+}
+
+// "Make one for me": a little Pittsburgh drawing (bridges, rivers, inclines, pierogies) with a small shape beside
+// it. Each pair is drawn the same way every time, so any phone can recognize one from its strokes alone and say
+// what it is ("a bridge and a star") with nothing extra sent. 10 drawings × 25 shapes = 250 to tell apart.
+const arc = (n: number, x0: number, x1: number, base: number, rise: number): Local => curve(n, (t) => [x0 + (x1 - x0) * t, base - rise * Math.sin(Math.PI * t)]);
+
+const PICKED: Record<string, { name: string; draw: () => Local[] }> = {
+  bridge: {
+    name: 'a bridge',
+    draw: () => {
+      const y = (x: number) => 0.35 - 0.95 * Math.sin((Math.PI * (x + 0.85)) / 1.7);
+      return [
+        poly([-1, 0.35], [1, 0.35]),
+        arc(28, -0.85, 0.85, 0.35, 0.95),
+        ...[-0.45, 0, 0.45].map((x) => poly([x, y(x)], [x, 0.35])),
+        curve(20, (t) => [-0.9 + 1.8 * t, 0.75 + 0.08 * Math.sin(t * 3 * TAU)]),
+      ];
+    },
+  },
+  incline: {
+    name: 'an incline car',
+    draw: () => [poly([-1, 0.85], [1, -0.75]), poly([-0.3, 0.29], [-0.3, -0.16], [0.3, -0.64], [0.3, -0.19], [-0.3, 0.29]), poly([-0.15, 0.05], [0.15, -0.19])],
+  },
+  rivers: {
+    name: 'three rivers',
+    draw: () => [
+      curve(20, (t) => [-1 + t, -0.8 + 0.9 * t + 0.1 * Math.sin(t * TAU)]),
+      curve(20, (t) => [1 - t, -0.8 + 0.9 * t + 0.1 * Math.sin(t * TAU)]),
+      curve(14, (t) => [0.08 * Math.sin(t * TAU), 0.1 + 0.9 * t]),
+    ],
+  },
+  pierogi: {
+    name: 'a pierogi',
+    draw: () => [
+      [...arc(24, -0.9, 0.9, 0.3, 0.75), [-0.9, 0.3]],
+      ...[1, 2, 3, 4, 5].map((i): Local => {
+        const t = i / 6;
+        const x = -0.9 + 1.8 * t;
+        const yy = 0.3 - 0.75 * Math.sin(Math.PI * t);
+        return [[x * 0.92, yy + 0.1], [x * 0.92, yy + 0.25]];
+      }),
+    ],
+  },
+  chair: {
+    name: 'a parking chair',
+    draw: () => [poly([-0.4, -0.9], [-0.4, 0.9]), poly([-0.4, 0.05], [0.5, 0.05], [0.5, 0.9]), poly([-0.4, -0.45], [0.2, -0.45])],
+  },
+  skyline: {
+    name: 'a skyline',
+    draw: () => [
+      poly([-1, 0.8], [-1, 0.1], [-0.7, 0.1], [-0.7, -0.3], [-0.45, -0.3], [-0.45, -0.75], [-0.25, -0.95], [-0.05, -0.75], [-0.05, 0], [0.2, 0], [0.2, -0.5], [0.5, -0.5], [0.5, 0.25], [0.75, 0.25], [0.75, -0.2], [1, -0.2], [1, 0.8]),
+      poly([-1, 0.8], [1, 0.8]),
+    ],
+  },
+  sandwich: {
+    name: 'a sandwich with fries in it',
+    draw: () => [
+      [...arc(20, -0.9, 0.9, -0.2, 0.55), [-0.9, -0.2]],
+      [...arc(20, -0.9, 0.9, 0.45, -0.3), [-0.9, 0.45]],
+      ...[-0.6, -0.3, 0, 0.3, 0.6].map((x, i): Local => [[x - 0.05 + i * 0.02, -0.1], [x + 0.05, 0.35]]),
+    ],
+  },
+  beam: {
+    name: 'a steel beam',
+    draw: () => [poly([-0.8, -0.8], [0.8, -0.8]), poly([-0.8, 0.8], [0.8, 0.8]), poly([0, -0.8], [0, 0.8]), poly([-0.8, -0.8], [-0.8, -0.6]), poly([0.8, 0.8], [0.8, 0.6])],
+  },
+  steps: {
+    name: 'city steps',
+    draw: () => [poly([-1, 0.9], [-1, 0.5], [-0.6, 0.5], [-0.6, 0.1], [-0.2, 0.1], [-0.2, -0.3], [0.2, -0.3], [0.2, -0.7], [0.6, -0.7]), poly([-0.9, 0.05], [0.7, -1])],
+  },
+  pickle: {
+    name: 'a pickle',
+    draw: () => [curve(40, (t) => [0.95 * Math.cos(t * TAU), 0.38 * Math.sin(t * TAU) + 0.05 * Math.sin(3 * t * TAU)]), [[-0.4, -0.05]], [[0, 0.08]], [[0.4, -0.05]]],
+  },
+};
+export const PICKED_KEYS = Object.keys(PICKED);
+
+/** How to say each small shape out loud. */
+const SHAPE_SAY: Record<string, string> = {
+  circle: 'a circle', square: 'a square', triangle: 'a triangle', diamond: 'a diamond', star: 'a star', spiral: 'a spiral',
+  zigzag: 'a zigzag', wave: 'a wave', plus: 'a plus sign', heart: 'a heart', cloud: 'a cloud', bolt: 'a lightning bolt',
+  arrow: 'an arrow', flower: 'a flower', dots: 'three dots', loop: 'a loop', house: 'a house', sun: 'a sun', smile: 'a smile',
+  moon: 'a moon', leaf: 'a leaf', drop: 'a drop', mountains: 'mountains', target: 'a target', infinity: 'an infinity sign',
+};
+
+/** One picked drawing, the same bytes every time for the same pair (so it can be recognized). */
+export function pickedDoodle(key: string, shape: string): Doodle {
+  const art = PICKED[key];
+  const small = SHAPES[shape];
+  if (!art || !small) return [];
+  const r = seeded(`drawbridge-picked-v1:${key}:${shape}`);
+  const out: Point[][] = [];
+  const place = (lines: Local[], cx: number, cy: number, scale: number) => {
+    const tilt = (r() - 0.5) * 0.3;
+    const cos = Math.cos(tilt);
+    const sin = Math.sin(tilt);
+    for (const line of lines) {
+      const pts = (line.length > 1 ? densify(line) : line).map(([x, y]): Point => {
+        const jx = line.length > 1 ? (r() - 0.5) * 0.05 : 0;
+        const jy = line.length > 1 ? (r() - 0.5) * 0.05 : 0;
+        const rx = (x + jx) * cos - (y + jy) * sin;
+        const ry = (x + jx) * sin + (y + jy) * cos;
+        return [clampByte(128 + (cx + rx * scale) * 105), clampByte(128 + (cy + ry * scale) * 105)];
+      });
+      const kept = pts.length > 1 ? thin(pts, 2) : pts;
+      if (kept.length) out.push(kept.slice(0, DOODLE_LIMITS.strokePoints));
+    }
+  };
+  place(art.draw(), -0.1, 0.12, 0.72);
+  place(small(r), 0.7, -0.68, 0.24);
+  return out.slice(0, DOODLE_LIMITS.strokes);
+}
+
+/** A fresh picked drawing for "Make one for me" and for anyone who skips drawing. */
+export function makeForMe(): Doodle {
+  const [a, b] = crypto.getRandomValues(new Uint32Array(2));
+  return pickedDoodle(PICKED_KEYS[a! % PICKED_KEYS.length]!, SHAPE_NAMES[b! % SHAPE_NAMES.length]!);
+}
+
+let pickedIndex: Map<string, string> | null = null;
+/** "a bridge and a star" if this is one of the app's picked drawings, else null (someone drew it). */
+export function pickedName(d: Doodle | null | undefined): string | null {
+  if (!d || !d.length) return null;
+  if (!pickedIndex) {
+    pickedIndex = new Map();
+    for (const k of PICKED_KEYS) for (const s of SHAPE_NAMES) pickedIndex.set(encodeDoodle(pickedDoodle(k, s)), `${PICKED[k]!.name} and ${SHAPE_SAY[s] ?? `a ${s}`}`);
+  }
+  return pickedIndex.get(encodeDoodle(d)) ?? null;
 }
 
 /**
@@ -260,7 +389,7 @@ export function doodleFor(inv: { id: string; doodle?: string }): Doodle {
 
 /** The card color for a meetup (the same on every phone), from the colors already checked for contrast. */
 export function doodleColor(inviteId: string): (typeof CARD_COLORS)[number] {
-  const r = seeded(`pebble-doodle-color-v1:${inviteId}`);
+  const r = seeded(`drawbridge-doodle-color-v1:${inviteId}`);
   return CARD_COLORS[Math.floor(r() * CARD_COLORS.length)]!;
 }
 
@@ -315,18 +444,21 @@ export function rememberPrompt(used: readonly string[], key: string | undefined)
   return [...used.filter((k) => k !== key && isPromptKey(k)), key].slice(-PROMPT_KEYS.length);
 }
 
-/** "Mina's coffee order"-style names are hard to make read well for every prompt, so: "Mina's drawing". */
-export const drawingOf = (name: string) => `${name}’s drawing`;
+/**
+ * "Mina's coffee order"-style names are hard to make read well for every prompt, so "Mina's drawing", plus the
+ * prompt when there is one ("Mina's drawing for “your shoes”") so a screen reader says what it's a drawing of.
+ */
+export const drawingOf = (name: string, prompt?: string) => (prompt ? `${name}’s drawing for “${prompt}”` : `${name}’s drawing`);
 
-/** A scribble for someone who skips drawing: made fresh, then sent like a real one. */
-export const skipDoodle = (): Doodle => generateDoodle(crypto.getRandomValues(new Uint32Array(2)).join('-'));
+/** A drawing for someone who skips drawing: a picked one, made fresh, then sent like a real one. */
+export const skipDoodle = (): Doodle => makeForMe();
 
 /**
  * The drawing two people check when connecting face to face: made from a seed both phones share, so both show the
  * same one. `word` names it ("Blue: star and moon") so it can be read out and compared without looking.
  */
 export function matchDrawing(seed: string): { doodle: Doodle; color: (typeof CARD_COLORS)[number]; word: string } {
-  const s = `pebble-connect-v2:${seed}`;
+  const s = `drawbridge-connect-v2:${seed}`;
   const names = doodleRecipe(s).shapes;
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]!;
   const color = doodleColor(s);

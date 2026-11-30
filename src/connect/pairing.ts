@@ -96,11 +96,11 @@ async function deriveSecret(myPrivate: CryptoKey, theirPublic: string, label: st
 
 /** Seed for the shared shape both phones show when connecting face to face (public parts only, so both can make it). */
 export function matchSeed(mine: PairSide, theirs: PairSide): string {
-  return `pebble-match-v2:${sorted(mine, theirs)}`;
+  return `drawbridge-match-v2:${sorted(mine, theirs)}`;
 }
 
 export async function matchWord(mine: PairSide, theirs: PairSide): Promise<MatchWord> {
-  const h = await sha256(`pebble-match-v2:${sorted(mine, theirs)}`);
+  const h = await sha256(`drawbridge-match-v2:${sorted(mine, theirs)}`);
   const color = MATCH_COLORS[h[0]! % MATCH_COLORS.length]!;
   const shape = MATCH_SHAPES[h[1]! % MATCH_SHAPES.length]!;
   return { color, shape: shape.name, glyph: shape.glyph, text: `${color} ${shape.name}` };
@@ -108,7 +108,7 @@ export async function matchWord(mine: PairSide, theirs: PairSide): Promise<Match
 
 /** The pair's shared secret (base64url). Message keys are derived from it per purpose and mailbox (src/relay/crypto.ts). */
 export function pairSecret(myPrivate: CryptoKey, mine: PairSide, theirs: PairSide): Promise<string> {
-  return deriveSecret(myPrivate, theirs.publicKey, 'pebble-pair-v2', sorted(mine, theirs));
+  return deriveSecret(myPrivate, theirs.publicKey, 'drawbridge-pair-v2', sorted(mine, theirs));
 }
 
 /**
@@ -117,5 +117,5 @@ export function pairSecret(myPrivate: CryptoKey, mine: PairSide, theirs: PairSid
  * showed the code can open a hello, not people who saw the code, and not the relay.
  */
 export function helloSecret(myPrivate: CryptoKey, intro: PairSide, senderPublicKey: string, theirPublic: string): Promise<string> {
-  return deriveSecret(myPrivate, theirPublic, 'pebble-hello-v2', `${intro.nonce}.${intro.publicKey}:${senderPublicKey}`);
+  return deriveSecret(myPrivate, theirPublic, 'drawbridge-hello-v2', `${intro.nonce}.${intro.publicKey}:${senderPublicKey}`);
 }

@@ -13,6 +13,8 @@ interface Props {
   mode: 'create' | 'edit';
   onSave: (draft: ProfileDraft) => Promise<void>;
   onCancel?: () => void;
+  /** Create only: why it's asking now ("To say yes, Mina needs to know who you are."). */
+  reason?: string;
 }
 
 const SHARE_LABELS: Record<keyof ShareChoices, string> = {
@@ -23,7 +25,7 @@ const SHARE_LABELS: Record<keyof ShareChoices, string> = {
   tags: 'Topics',
 };
 
-export function ProfileEditor({ initial, mode, onSave, onCancel }: Props) {
+export function ProfileEditor({ initial, mode, onSave, onCancel, reason }: Props) {
   const [draft, setDraft] = useState<ProfileDraft>(initial);
   const [errors, setErrors] = useState<DraftErrors>({});
   const [saving, setSaving] = useState(false);
@@ -72,9 +74,8 @@ export function ProfileEditor({ initial, mode, onSave, onCancel }: Props) {
         <h2 ref={heading} tabIndex={-1}>
           {mode === 'create' ? 'Hi. Let’s set you up.' : 'Edit your profile'}
         </h2>
-        {mode === 'create' && (
-          <p class="lede">Only your name is required. It stays on this phone.</p>
-        )}
+        {mode === 'create' && reason && <p class="lede">{reason}</p>}
+        {mode === 'create' && <p class={reason ? undefined : 'lede'}>Only your name is required. It stays on this phone, and you choose what people see.</p>}
       </div>
 
       <div class="field">

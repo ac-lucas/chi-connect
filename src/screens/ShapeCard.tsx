@@ -45,7 +45,10 @@ export function HoldUpDialog({
     }
     done.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault(); // handled: the screen behind stays open
+        onClose();
+      }
       if (e.key === 'Tab') {
         // Keep focus inside the card: Tab and Shift+Tab go round its buttons.
         const box = done.current?.closest('.findme');
@@ -118,7 +121,7 @@ export function HoldUpDialog({
           Done
         </button>
       </div>
-      <p class="findme-brand">Pebble</p>
+      <p class="findme-brand">Drawbridge</p>
     </div>,
     document.body,
   );

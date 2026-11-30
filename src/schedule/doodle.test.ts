@@ -123,3 +123,26 @@ describe('doodles in invites from another phone', () => {
     expect(w?.prompt).toBeUndefined();
   });
 });
+
+describe('picked drawings', () => {
+  it('are recognized after a trip through the wire format, and named', async () => {
+    const { pickedDoodle, pickedName, encodeDoodle, decodeDoodle, makeForMe, PICKED_KEYS, SHAPE_NAMES, DOODLE_LIMITS, countPoints } = await import('./doodle');
+    for (const k of PICKED_KEYS) {
+      for (const s of SHAPE_NAMES) {
+        const d = pickedDoodle(k, s);
+        expect(d.length).toBeGreaterThan(0);
+        expect(d.length).toBeLessThanOrEqual(DOODLE_LIMITS.strokes);
+        expect(countPoints(d)).toBeLessThanOrEqual(DOODLE_LIMITS.points);
+        expect(pickedName(decodeDoodle(encodeDoodle(d)))).toMatch(/ and /);
+      }
+    }
+    expect(pickedName(pickedDoodle('bridge', 'star'))).toBe('a bridge and a star');
+    expect(pickedName(makeForMe())).not.toBeNull();
+  });
+
+  it('never claims a hand drawing', async () => {
+    const { pickedName } = await import('./doodle');
+    expect(pickedName([[[10, 10], [200, 200]]])).toBeNull();
+    expect(pickedName([])).toBeNull();
+  });
+});

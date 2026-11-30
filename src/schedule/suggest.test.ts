@@ -99,4 +99,10 @@ describe('conversation starters', () => {
     expect(openerFor('meal', 'a')).toBe(openerFor('meal', 'a'));
     expect(openerFor('sit-together', 'a')).toBeTruthy();
   });
+
+  it('opens with a community tag you share, and never treats one as a topic', () => {
+    const lines = personOpeners({ shared: [], theirs: ['Haptics'], bothSessions: [], key: 'x', community: ['solo'] });
+    expect(lines[0]).toBe('You’re both here solo. Want to grab lunch?');
+    expect(lines.join(' ')).not.toMatch(/Student|Here solo/);
+  });
 });

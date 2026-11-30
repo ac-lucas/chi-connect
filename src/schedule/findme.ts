@@ -46,5 +46,5 @@ export async function cardFromSeed(seed: string): Promise<ShapeCard> {
 
 /** The card for a meetup: everyone invited shares the invite's random ID. */
 export function findMeCard(inviteId: string): Promise<ShapeCard> {
-  return cardFromSeed(`pebble-findme-v1:${inviteId}`);
+  return cardFromSeed(`drawbridge-findme-v1:${inviteId}`);
 }

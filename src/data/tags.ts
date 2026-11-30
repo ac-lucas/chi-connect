@@ -39,3 +39,19 @@ export const KNOWN_TAGS: readonly KnownTag[] = [
   { id: 'cognition', label: 'Cognition and perception', aliases: ['cognition', 'perception', 'attention', 'cognitive load'] },
   { id: 'global', label: 'Global and local contexts', aliases: ['hci4d', 'ictd', 'global south'] },
 ];
+
+/**
+ * Who you're here as, not what you work on: shown as their own group so people can find their own crowd among
+ * the people they've connected with. Never matched against session titles (only KNOWN_TAGS are).
+ */
+export const COMMUNITY_TAGS: readonly KnownTag[] = [
+  { id: 'first-time', label: 'First time here', aliases: ['first timer', 'first-timer', 'newcomer', 'first time'] },
+  { id: 'student', label: 'Student', aliases: ['phd student', 'grad student', 'masters student', 'undergrad', 'phd'] },
+  { id: 'industry', label: 'Industry', aliases: ['industry practitioner', 'practitioner', 'ux practitioner'] },
+  { id: 'academia', label: 'Academia', aliases: ['academic', 'faculty', 'professor', 'researcher', 'postdoc'] },
+  { id: 'solo', label: 'Here solo', aliases: ['solo', 'on my own', 'alone', 'by myself'] },
+];
+
+const communityIds = new Set(COMMUNITY_TAGS.map((t) => t.id));
+/** A community tag ("Student"), not a topic: starters word these differently. */
+export const isCommunityKey = (key: string) => communityIds.has(key);

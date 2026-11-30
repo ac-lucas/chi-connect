@@ -11,6 +11,7 @@ import {
   encodeDoodle,
   generateDoodle,
   isPromptKey,
+  pickedName,
   PROMPTS,
   skipDoodle,
   thin,
@@ -109,6 +110,7 @@ export function DoodlePad({ prompt, onChange }: { prompt: string; onChange: (enc
 
   const shown = live ? [...strokes, live] : strokes;
   const empty = shown.length === 0;
+  const picked = useMemo(() => pickedName(strokes), [strokes]);
   return (
     <div class="doodle-pad-wrap stack">
       <p class="doodle-prompt" id="doodle-prompt">
@@ -122,7 +124,9 @@ export function DoodlePad({ prompt, onChange }: { prompt: string; onChange: (enc
         aria-label={
           empty
             ? 'Drawing space, empty. Draw with a finger, pen or mouse, or use Make one for me, below.'
-            : `Your drawing, ${strokes.length} ${strokes.length === 1 ? 'line' : 'lines'}`
+            : picked
+              ? `Picked for you: ${picked}`
+              : `Your drawing, ${strokes.length} ${strokes.length === 1 ? 'line' : 'lines'}`
         }
         aria-describedby="doodle-prompt"
         onPointerDown={down}
@@ -138,6 +142,11 @@ export function DoodlePad({ prompt, onChange }: { prompt: string; onChange: (enc
         <path d={doodlePath(shown)} fill="none" stroke="currentColor" stroke-width={STROKE} stroke-linecap="round" stroke-linejoin="round" />
       </svg>
       {full && <p class="hint">That’s as much as fits. Undo a line to keep going.</p>}
+      {picked && (
+        <p class="hint" role="status">
+          Picked for you: {picked}. Drawbridge will say so on their screen.
+        </p>
+      )}
       <div class="actions">
         <button type="button" class="button quiet" disabled={!strokes.length} onClick={() => commit(strokes.slice(0, -1))}>
           Undo
@@ -174,7 +183,8 @@ const STILL_MS = 6000;
  * One doodle is drawn once and stays. With reduced motion there is no drawing or pencil: doodles swap in place.
  * Anything that moves by itself has Pause (WCAG 2.2.2), and Next for more than one.
  */
-export function DoodleReplay({ items, fg, bg }: { items: { doodle: Doodle; label: string }[]; fg: string; bg: string }) {
+/** `label` is read out (it may name the person); `shown`, if given, is what the room sees under it instead. */
+export function DoodleReplay({ items, fg, bg }: { items: { doodle: Doodle; label: string; shown?: string }[]; fg: string; bg: string }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [tip, setTip] = useState<Point | null>(null);
@@ -264,7 +274,7 @@ export function DoodleReplay({ items, fg, bg }: { items: { doodle: Doodle; label
       </svg>
       {many && (
         <p class="doodle-count" aria-hidden="true">
-          {item.label} · {(index % items.length) + 1} of {items.length}
+          {item.shown ?? item.label} · {(index % items.length) + 1} of {items.length}
         </p>
       )}
       {(many || !still) && (
@@ -296,20 +306,30 @@ export function MeetupDoodleView({ invite, people, onClose }: { invite: Invite; 
   const own = myDoodleOf(invite);
   const nameOf = (id: string) => people.find((p) => p.id === id)?.profile.displayName ?? 'Someone';
 
-  const theirs: { doodle: Doodle; label: string }[] = invite.outgoing
-    ? invite.acceptedIds.map((id) => ({ doodle: decode(invite.guestDoodles?.[id], `${invite.id}:${id}`), label: drawingOf(nameOf(id)) }))
-    : [{ doodle: decode(invite.doodle, invite.id), label: drawingOf(invite.senderName) }];
+  // The room can see this screen, so it never shows names: just the prompt. Screen readers still hear whose it is.
+  const prompt = isPromptKey(invite.prompt) ? promptText(invite.prompt) : undefined;
+  const shown = prompt ? `“${prompt}”` : 'Their drawing';
+  // A picked drawing (they skipped drawing) says what it is, so it doesn't look like a wrong answer to the prompt.
+  const item = (doodle: Doodle, name: string) => {
+    const p = pickedName(doodle);
+    return { doodle, label: p ? `${drawingOf(name, prompt)}: Drawbridge picked ${p}` : drawingOf(name, prompt), shown: p ? `${shown} · picked: ${p}` : shown };
+  };
+  const theirs: { doodle: Doodle; label: string; shown: string }[] = invite.outgoing
+    ? invite.acceptedIds.map((id) => item(decode(invite.guestDoodles?.[id], `${invite.id}:${id}`), nameOf(id)))
+    : [item(decode(invite.doodle, invite.id), invite.senderName)];
   // Sent, but nobody has said yes yet: show your own drawing (they saw it on the invite).
   const waiting = invite.outgoing && theirs.length === 0;
   const showMine = mine || waiting;
-  const items = showMine ? [{ doodle: own, label: 'Your drawing' }] : theirs;
-  const title = showMine ? 'Your drawing' : invite.outgoing ? (theirs.length === 1 ? theirs[0]!.label : 'Their drawings') : theirs[0]!.label;
-  const holder = !invite.outgoing ? invite.senderName : theirs.length > 1 ? 'They’re all' : 'They’re';
+  const items = showMine ? [{ doodle: own, label: prompt ? `Your drawing for “${prompt}”` : 'Your drawing', shown }] : theirs;
+  const title = shown;
+  const pickedNow = !showMine && theirs.length === 1 ? pickedName(theirs[0]!.doodle) : showMine ? pickedName(own) : null;
+  const titleSpoken = showMine ? items[0]!.label : theirs.length === 1 ? theirs[0]!.label : 'Their drawings';
+  const holder = theirs.length > 1 ? 'They’re all' : 'They’re';
   const lead = showMine ? (
     waiting ? 'No yeses yet. They saw this on the invite.' : 'They saw this on the invite.'
   ) : (
     <>
-      {invite.outgoing ? holder : `${holder} is`} holding up yours
+      {holder} holding up yours
       <DoodleGraphic doodle={own} size="2.25rem" />
     </>
   );
@@ -333,8 +353,14 @@ export function MeetupDoodleView({ invite, people, onClose }: { invite: Invite; 
       }
     >
       <h2 id="findme-word" class="findme-word doodle-title">
-        {title}
+        <span aria-hidden="true">{title}</span>
+        <span class="visually-hidden">{titleSpoken}</span>
       </h2>
+      {pickedNow && (
+        <p class="findme-picked" aria-hidden="true">
+          Picked by Drawbridge: {pickedNow}
+        </p>
+      )}
     </HoldUpDialog>
   );
 }

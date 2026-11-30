@@ -312,7 +312,7 @@ export async function syncOnce(t: Transport, home: Home, store: SyncStore, now =
 
 // Six-digit codes (F02)
 
-const CODE_AAD = 'pebble-code';
+const CODE_AAD = 'drawbridge-code';
 
 function randomSixDigits(): string {
   const buf = new Uint32Array(1);

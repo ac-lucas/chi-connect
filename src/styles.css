@@ -468,3 +468,4 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
     .findme { --art: min(48vw, calc(100dvh - 3rem)); } /* the visible height, toolbars or not */
   }
 }
+.findme-picked { margin: 0; font-size: 1rem; font-weight: 600; opacity: 0.9; }

@@ -6,7 +6,7 @@ import type { Invite, ScheduleItem } from '../model/types';
 import { clockTime as clock, dayLabel, nextDay, programDays, startOfDay, timeRangeSpoken } from '../program/program';
 import type { Program } from '../program/types';
 import { busyFrom, planDay, type PlannedBreak } from '../schedule/breaks';
-import { energyToday } from '../schedule/energy';
+import { energyForDay } from '../schedule/energy';
 import { holdsInvites, inviteTitle } from '../schedule/invites';
 import type { Transport } from '../relay/transport';
 import { dismiss, getSetting, putScheduleItem, setSetting } from '../storage/db';
@@ -16,10 +16,12 @@ import { useScreenHeading } from '../ui/useScreenHeading';
 import type { InviteDraft } from './InviteScreen';
 import { InvitesPanel, SimulateInvite, simulateFrom } from './InvitesPanel';
 import { ProgramNote } from './ProgramNote';
+import { OpenToMeetView } from './OpenToMeet';
 import { DoodleBadge, MeetupDoodleView, myDoodleOf } from './DoodleCard';
 import { SuggestionsPanel } from './SuggestionsPanel';
 import { DayRow } from './today/DayRow';
 import { EnergyPicker } from './today/EnergyPicker';
+import { FirstTimeCard } from './today/FirstTimeCard';
 import { HeadsUpCard } from './today/HeadsUpCard';
 import { ProtectForm } from './today/ProtectForm';
 import { buildRows, isOnMeetup, meetupContext, meetupOf, PROTECT_LABELS, rowKey, type InviteRow } from './today/rows';
@@ -40,19 +42,30 @@ interface Props {
   highlight: string | null;
   onHighlightShown: () => void;
   onRecap: () => void;
+  /** No profile yet (looking around first): answering an invite opens setup, then comes back to draw. */
+  needsProfile?: boolean;
+  onYesNeedsProfile?: (inviteId: string) => void;
+  resumeYes?: string | null;
+  onResumed?: () => void;
+  /** Open the connect screen (after setup if needed): from the open-to-meet card, once you've found someone. */
+  onConnect?: () => void;
 }
 
 /** Re-read storage this often even when nothing is written, so expired invites tidy away. */
 const TIDY_EVERY_MS = 3 * 60_000;
 
-export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onInvite, day: shownDay, onDayChange, highlight, onHighlightShown, onRecap }: Props) {
+export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onInvite, day: shownDay, onDayChange, highlight, onHighlightShown, onRecap, needsProfile, onYesNeedsProfile, resumeYes, onResumed, onConnect }: Props) {
   const heading = useScreenHeading<HTMLHeadingElement>();
   const now = useClock(30_000);
-  const { items, energy, skipped, invites, incoming, connections, hiddenPrompts } = useTodayData(Math.floor(now / TIDY_EVERY_MS));
+  const { items, energy, energyDays, skipped, invites, incoming, connections, hiddenPrompts } = useTodayData(Math.floor(now / TIDY_EVERY_MS));
 
   const days = useMemo(() => programDays(program), [program]);
   const today = startOfDay(now);
-  const fallbackDay = days.includes(today) ? today : (days[0] ?? today);
+  // Once everything planned for today is over, open on the next day instead of a column of "Ended".
+  const todayItems = items.filter((i) => i.start >= today && i.start < nextDay(today) && i.type !== 'catch-up');
+  const todayOver = todayItems.some((i) => i.type === 'session') && todayItems.every((i) => i.end <= now);
+  const dayAfter = days.find((d) => d > today);
+  const fallbackDay = days.includes(today) ? (todayOver && dayAfter !== undefined ? dayAfter : today) : (days[0] ?? today);
   const day = shownDay !== null && days.includes(shownDay) ? shownDay : fallbackDay;
   const setDay = (d: number) => onDayChange(d);
 
@@ -63,12 +76,14 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
     setTimeout(() => protectBtn.current?.focus(), 0); // back to the button that opened it
   };
   const [shapeFor, setShapeFor] = useState<{ id: string; context: string } | null>(null);
+  const [openFor, setOpenFor] = useState<{ key: string; title: string } | null>(null);
   /** Read live, so a yes that arrives while it's up joins the drawings. */
   const shapeInvite = shapeFor ? invites.find((i) => i.id === shapeFor.id) : undefined;
 
-  const { level, setToday } = energyToday(energy, now);
-  // Energy is about today. Other days are planned at the default pace, and get no wildcard.
-  const dayLevel = day === today ? level : 'up-for-it';
+  // Each day has its own energy, so a judge (or anyone) can plan an easy last day and a big day two.
+  const { level: dayLevel, set: energySet } = energyForDay(energyDays, energy, day);
+  /** Not over yet: today, or a day ahead. Breaks, suggestions and simulated invites only make sense here. */
+  const upcoming = nextDay(day) > now;
   const dayItems = useMemo(() => items.filter((i) => i.start >= day && i.start < nextDay(day)), [items, day]);
   const plan = useMemo(() => {
     const mealInvites = new Set(invites.filter((i) => i.kind === 'meal').map((i) => i.id));
@@ -81,7 +96,7 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
 
   // Invites wait during a Recharge block, and only then (shown as "waiting" to you alone).
   const holding = items.find((i) => holdsInvites(i, now));
-  const nextBreak = day === today ? (plan.breaks.find((b) => b.start > now) ?? null) : null;
+  const nextBreak = upcoming ? (plan.breaks.find((b) => b.start > now) ?? null) : null;
 
   // From 10 minutes before a confirmed meetup until it ends: put "Hold up their drawing" front and center.
   const meetupNow =
@@ -97,9 +112,10 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
   // First run: a lunch invite from Mina is already waiting, so the drawings are three taps away for someone trying
   // the app alone. Once per phone; skipped if the demo people were removed.
   const welcomeFrom = connections.find((c) => c.demo && c.state === 'connected' && c.id === 'demo-mina') ?? connections.find((c) => c.demo && c.state === 'connected');
-  const lunchLater = day === today ? plan.breaks.find((b) => b.kind === 'meal' && b.start > now + 5 * 60_000) : undefined;
+  // On the day the app opens on (tomorrow once today is over), so it lands on a real lunch, not a late-night break.
+  const lunchLater = upcoming ? plan.breaks.find((b) => b.kind === 'meal' && b.start > now + 5 * 60_000) : undefined;
   useEffect(() => {
-    if (!welcomeFrom || day !== today) return;
+    if (!welcomeFrom || day !== fallbackDay) return;
     let gone = false;
     void (async () => {
       if (await getSetting('welcomeInviteSent')) return;
@@ -110,7 +126,7 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
     return () => {
       gone = true;
     };
-  }, [welcomeFrom?.id, day === today]);
+  }, [welcomeFrom?.id, day === fallbackDay]);
 
   function inviteFromBreak(b: PlannedBreak) {
     onInvite({ kinds: b.kind === 'meal' ? ['meal', 'break-together'] : ['break-together', 'meal'], start: b.start, end: b.end });
@@ -170,10 +186,12 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
         <h2 id="today-heading" ref={heading} tabIndex={-1}>
           {day === today ? 'Today' : dayLabel(day, 'long')}
         </h2>
-        <p class="muted">{day === today ? dayLabel(day, 'long') : 'Planning ahead'}</p>
+        <p class="muted">{day === today ? dayLabel(day, 'long') : todayOver && day === dayAfter ? 'Today’s done. Here’s tomorrow.' : 'Planning ahead'}</p>
       </div>
 
-      {day === today && <EnergyPicker level={level} setToday={setToday} name={name} now={now} />}
+      {upcoming && <EnergyPicker key={day} day={day} isToday={day === today} level={dayLevel} set={energySet} name={name} now={now} />}
+
+      <FirstTimeCard firstTimer={myTopics.includes('first-time')} />
 
       {days.length > 1 && (
         <div class="segmented" role="group" aria-label="Day">
@@ -235,6 +253,10 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
         heldUntil={holding ? holding.end : null}
         nextBreak={nextBreak}
         onAccepted={(start) => setDay(startOfDay(start))}
+        needsProfile={needsProfile}
+        onYesNeedsProfile={onYesNeedsProfile}
+        resumeYes={resumeYes}
+        onResumed={onResumed}
       />
 
       <SuggestionsPanel
@@ -276,6 +298,7 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
                 onInviteFromBreak={inviteFromBreak}
                 onInviteMore={inviteMore}
                 onShowShape={(inv, context) => setShapeFor({ id: inv.id, context })}
+                onOpenToMeet={(s) => setOpenFor({ key: s.programSessionId ?? s.id, title: s.title })}
                 highlighted={!!highlight && meetupOf(r)?.invite?.id === highlight}
                 clashWith={
                   r.kind === 'protected' ? dayItems.find((i) => i.type === 'session' && i.start < r.item.end && i.end > r.item.start)?.title : undefined
@@ -299,9 +322,24 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
         </div>
       )}
 
-      {day === today && <SimulateInvite connections={connections} nextBreak={nextBreak} />}
+      {upcoming && <SimulateInvite connections={connections} nextBreak={nextBreak} />}
 
       <ProgramNote program={program} credit={false} />
+
+      {openFor && (
+        <OpenToMeetView
+          sessionKey={openFor.key}
+          title={openFor.title}
+          onClose={() => setOpenFor(null)}
+          onConnect={
+            onConnect &&
+            (() => {
+              setOpenFor(null);
+              onConnect();
+            })
+          }
+        />
+      )}
 
       {shapeFor && shapeInvite && <MeetupDoodleView invite={shapeInvite} people={connections} context={shapeFor.context} onClose={() => setShapeFor(null)} />}
     </section>

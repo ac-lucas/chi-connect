@@ -81,12 +81,12 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
     if ((showTalk || showNudge) && seenKey && !dismissed.includes(seenKey)) void dismiss(seenKey); // counts towards the daily cap
   }, [showTalk, showNudge, seenKey]);
 
-  // F15: wildcard, one a day, when Charged and there's a free gap. Energy is today's, so only on today.
+  // F15: wildcard, one a day, when that day is set to Charged and there's a free gap. Today or a day ahead.
   const wildKey = `wildcard:${dayKey(day)}`;
   let wildcard: ReturnType<typeof pickWildcard> = null;
   let lastEnd = 0;
   // Snooze and "not during a session" apply here too (NUD-2), not just quiet mode.
-  if (isToday && level === 'charged' && !quietNow && !dismissed.includes(wildKey) && !daySaved.some((s) => s.fromWildcard)) {
+  if (nextDay(day) > now && level === 'charged' && !quietNow && !dismissed.includes(wildKey) && !daySaved.some((s) => s.fromWildcard)) {
     const busy: Busy[] = items
       .filter((i) => i.start >= day && i.start < nextDay(day) && i.type !== 'catch-up')
       .map((i) => ({ id: i.id, start: i.start, end: i.end, kind: i.type === 'session' ? 'session' : i.type === 'protected' ? 'protected' : 'meetup' }));

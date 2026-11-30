@@ -11,9 +11,9 @@ export function SharedTopics({ mine, theirs, name }: { mine: Tag[]; theirs: Tag[
     <div class="shared stack">
       <p class="shared-lead">
         <span aria-hidden="true">✦ </span>
-        You and {name} are both into {shared.length === 1 ? 'this' : `these ${shared.length}`}:
+        You and {name} have {shared.length === 1 ? 'this' : `these ${shared.length}`} in common:
       </p>
-      <ul class="chips" aria-label={`Topics you share with ${name}`}>
+      <ul class="chips" aria-label={`What you share with ${name}`}>
         {shared.map((t) => (
           <li key={t.key} class="chip selected static">
             <span aria-hidden="true">✓</span> {t.label}

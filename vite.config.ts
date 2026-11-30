@@ -37,8 +37,8 @@ export default defineConfig(({ mode }) => ({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Pebble',
-        short_name: 'Pebble',
+        name: 'Drawbridge',
+        short_name: 'Drawbridge',
         description: 'Remember the people you meet.',
         theme_color: '#1d3557',
         background_color: '#ffffff',

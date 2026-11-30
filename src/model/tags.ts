@@ -1,4 +1,4 @@
-import { KNOWN_TAGS, type KnownTag } from '../data/tags';
+import { COMMUNITY_TAGS, KNOWN_TAGS, type KnownTag } from '../data/tags';
 import { cleanText, LIMITS } from './text';
 import type { Tag } from './types';
 
@@ -12,14 +12,16 @@ export function normalizeTagText(text: string): string {
     .trim();
 }
 
+/** Topics and community tags: both resolve from typed or received labels the same way. */
+const ALL_TAGS = [...KNOWN_TAGS, ...COMMUNITY_TAGS];
 const index = new Map<string, KnownTag>();
-for (const t of KNOWN_TAGS) {
+for (const t of ALL_TAGS) {
   for (const name of [t.label, t.id, ...t.aliases]) index.set(normalizeTagText(name), t);
 }
 
-const byId = new Map(KNOWN_TAGS.map((t) => [t.id, t]));
+const byId = new Map(ALL_TAGS.map((t) => [t.id, t]));
 
-/** Look up a known topic by its ID (used when decoding a connect code). */
+/** Look up a known topic or community tag by its ID (used when decoding a connect code). */
 export function knownTagById(id: string): Tag | null {
   const t = byId.get(id);
   return t ? knownTag(t) : null;

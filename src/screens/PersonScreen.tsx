@@ -5,6 +5,7 @@ import { approveRequest } from '../relay/protocol';
 import { RelayError, type Transport } from '../relay/transport';
 import { getSetting, listAllSchedule, removeConnection, updateConnection, getHome } from '../storage/db';
 import { personOpeners } from '../data/icebreakers';
+import { isCommunityKey } from '../data/tags';
 import { sharedTags } from '../model/tags';
 import type { Program } from '../program/types';
 import { dayLabel, timeRange } from '../program/program';
@@ -120,8 +121,10 @@ export function PersonScreen({ connection: c, myTags, justConnected, relay, prog
           <h3 id="talk-heading">Things to talk about</h3>
           <ul class="openers">
             {personOpeners({
-              shared: sharedTags(myTags, c.profile.tags ?? []).map((t) => t.label),
-              theirs: (c.profile.tags ?? []).map((t) => t.label),
+              // Community tags (Student, Here solo) get their own openers; the topic lines are for topics.
+              shared: sharedTags(myTags, c.profile.tags ?? []).filter((t) => !isCommunityKey(t.key)).map((t) => t.label),
+              theirs: (c.profile.tags ?? []).filter((t) => !isCommunityKey(t.key)).map((t) => t.label),
+              community: sharedTags(myTags, c.profile.tags ?? []).filter((t) => isCommunityKey(t.key)).map((t) => t.key),
               bothSessions: both.map((s) => s.title),
               key: c.id,
             }).map((line) => (

@@ -16,7 +16,7 @@ export class ErrorBoundary extends Component<{ children: ComponentChildren }, St
     if (!this.state.failed) return this.props.children;
     return (
       <main id="main" class="stack">
-        <h1 class="app-name">Pebble</h1>
+        <h1 class="app-name">Drawbridge</h1>
         <div class="card stack" role="alert">
           <p class="lede">Something went wrong on this screen.</p>
           <p>Your things are still saved on this phone. Reloading usually sorts it.</p>

@@ -8,8 +8,13 @@ import type { CatchUpItem, Connection, EnergySetting, FollowUp, Intro, Invite, N
 
 /** Typed key/value settings. Add new keys here. */
 export interface Settings {
+  /** Older single "today's energy" setting; still read for today. New picks go in energyDays. */
   energy: EnergySetting;
+  /** Energy picked per day, by day key (YYYY-MM-DD). */
+  energyDays: import('../schedule/energy').EnergyDays;
   persistRequested: boolean;
+  /** The first-timer tips card was dismissed. */
+  firstTimeTipsSeen: boolean;
   demoSeeded: boolean;
   demoScheduleSeeded: boolean;
   /** This device's home on the relay (its secret token stays here). */
@@ -44,7 +49,7 @@ export interface Settings {
   energyExplained: boolean;
 }
 
-interface PebbleSchema extends DBSchema {
+interface DrawbridgeSchema extends DBSchema {
   profile: { key: 'me'; value: Profile };
   settings: { key: string; value: unknown };
   connections: { key: string; value: Connection; indexes: { byState: string } };
@@ -57,16 +62,16 @@ interface PebbleSchema extends DBSchema {
 
 /** 1: first release. 2: US spellings in stored data (see upgradeToUsSpelling). */
 const VERSION = 2;
-let dbName = 'pebble';
-let dbPromise: Promise<IDBPDatabase<PebbleSchema>> | null = null;
+let dbName = 'drawbridge';
+let dbPromise: Promise<IDBPDatabase<DrawbridgeSchema>> | null = null;
 
 /** Set while everything is being deleted: nothing may open the database again until the page reloads. */
 let wiping = false;
 
-function db(): Promise<IDBPDatabase<PebbleSchema>> {
+function db(): Promise<IDBPDatabase<DrawbridgeSchema>> {
   if (wiping) return Promise.reject(new Error('wiping'));
   if (dbPromise) return dbPromise;
-  const opening: Promise<IDBPDatabase<PebbleSchema>> = openDB<PebbleSchema>(dbName, VERSION, {
+  const opening: Promise<IDBPDatabase<DrawbridgeSchema>> = openDB<DrawbridgeSchema>(dbName, VERSION, {
     // Step through versions, so a later VERSION bump adds to an existing database instead of failing.
     upgrade(d, oldVersion, _newVersion, tx) {
       // A failure here mustn't leave the app unable to open its storage: log it and carry on with what moved.
@@ -122,8 +127,8 @@ const usTags = (tags: unknown) =>
  * the Catch up later list to its new key, and move the cached program to its new settings key. Nothing is lost.
  */
 async function upgradeToUsSpelling(
-  d: IDBPDatabase<PebbleSchema>,
-  tx: IDBPTransaction<PebbleSchema, StoreNames<PebbleSchema>[], 'versionchange'>,
+  d: IDBPDatabase<DrawbridgeSchema>,
+  tx: IDBPTransaction<DrawbridgeSchema, StoreNames<DrawbridgeSchema>[], 'versionchange'>,
 ): Promise<void> {
   // Catch up later is keyed by the renamed field: read it, make the store again with the new key, put it back.
   const catchUp = (await tx.objectStore('catchUp').getAll()).map(usRecord);

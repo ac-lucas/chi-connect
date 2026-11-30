@@ -8,7 +8,7 @@ import type { PlannedBreak } from '../schedule/breaks';
 import { announce } from '../ui/announce';
 import { keepingFocus } from '../ui/focus';
 import { DoodleGraphic, DoodlePad, promptText } from './DoodleCard';
-import { decodeDoodle, doodleColor, generateDoodle, rememberPrompt } from '../schedule/doodle';
+import { decodeDoodle, doodleColor, generateDoodle, pickedName, rememberPrompt } from '../schedule/doodle';
 import { getSetting, setSetting } from '../storage/db';
 
 interface Props {
@@ -22,16 +22,34 @@ interface Props {
   nextBreak: PlannedBreak | null;
   /** After a yes: show the day the meetup is on. */
   onAccepted?: (start: number) => void;
+  /** No profile yet: saying yes opens setup first, then comes back here to draw (see `resumeYes`). */
+  needsProfile?: boolean;
+  onYesNeedsProfile?: (inviteId: string) => void;
+  /** Back from setup: open the drawing for this invite. */
+  resumeYes?: string | null;
+  onResumed?: () => void;
 }
 
 const clock = clockTime;
 
 /** Incoming invites with Yes and Not now. Answering no tells nobody. */
-export function InvitesPanel({ invites, connections, items, relay, heldUntil, onAccepted }: Props) {
+export function InvitesPanel({ invites, connections, items, relay, heldUntil, onAccepted, needsProfile, onYesNeedsProfile, resumeYes, onResumed }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** Saying yes is two steps: draw yours (or skip), then send. */
   const [drawingFor, setDrawingFor] = useState<string | null>(null);
+  function startYes(i: Invite) {
+    setDrawingFor(i.id);
+    setMyDoodle(null);
+    announce(`Draw ${promptText(i.prompt)} above, or skip drawing.`);
+  }
+  useEffect(() => {
+    const i = resumeYes ? invites.find((x) => x.id === resumeYes) : undefined;
+    if (!i) return;
+    startYes(i);
+    onResumed?.();
+    setTimeout(() => document.getElementById(`inv-${i.id}`)?.scrollIntoView({ block: 'center' }), 50);
+  }, [resumeYes, invites.length]);
   const [myDoodle, setMyDoodle] = useState<string | null>(null);
   useEffect(() => {
     // The Yes button is swapped for the send button: keep focus there, not lost on the page.
@@ -102,7 +120,16 @@ export function InvitesPanel({ invites, connections, items, relay, heldUntil, on
                 <DoodleGraphic doodle={(i.doodle && decodeDoodle(i.doodle)) || generateDoodle(i.id)} size="4.5rem" label={`${i.senderName}’s drawing`} />
               </span>
               <p>
-                {i.senderName} drew <strong>{promptText(i.prompt)}</strong>. Say yes and draw yours: at the meetup you hold up theirs, they hold up yours.
+                {pickedName(decodeDoodle(i.doodle)) ? (
+                  <>
+                    The prompt is <strong>{promptText(i.prompt)}</strong>. {i.senderName} skipped drawing, so Drawbridge picked {pickedName(decodeDoodle(i.doodle))}.
+                  </>
+                ) : (
+                  <>
+                    {i.senderName} drew <strong>{promptText(i.prompt)}</strong>.
+                  </>
+                )}{' '}
+                Say yes and draw yours: at the meetup you hold up theirs, they hold up yours.
               </p>
             </div>
             {clash && <p class="hint">Heads-up: overlaps {clash.title}.</p>}
@@ -118,9 +145,8 @@ export function InvitesPanel({ invites, connections, items, relay, heldUntil, on
                   class="button"
                   aria-describedby={`inv-${i.id}`}
                   onClick={() => {
-                    setDrawingFor(i.id);
-                    setMyDoodle(null);
-                    announce(`Draw ${promptText(i.prompt)} above, or skip drawing.`);
+                    if (needsProfile && onYesNeedsProfile) return onYesNeedsProfile(i.id);
+                    startYes(i);
                   }}
                 >
                   Yes

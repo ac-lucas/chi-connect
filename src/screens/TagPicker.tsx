@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
+import { COMMUNITY_TAGS } from '../data/tags';
 import { knownTag, resolveTag, searchKnownTags } from '../model/tags';
 import { LIMITS } from '../model/text';
 import type { Tag } from '../model/types';
@@ -40,11 +41,28 @@ export function TagPicker({ value, onChange }: Props) {
     <fieldset class="stack">
       <legend>Topics you’re into</legend>
       <p class="hint" id="tags-hint">
-        Pick up to {LIMITS.tags}. When you connect with someone, the ones you share light up.
+        Pick up to {LIMITS.tags}, counting both lists. When you connect with someone, the ones you share light up.
       </p>
 
+      <div class="stack">
+        <h3 id="here-as">You’re here as</h3>
+        <ul class="chips" aria-labelledby="here-as">
+          {COMMUNITY_TAGS.map((t) => {
+            const on = selected.has(t.id);
+            return (
+              <li key={t.id}>
+                <button type="button" class="chip" aria-pressed={on} onClick={() => toggle(knownTag(t))} disabled={!on && full}>
+                  {on && <span aria-hidden="true">✓</span>}
+                  <span>{t.label}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
       <div>
-        <h3 id="my-topics">Your topics ({value.length} of {LIMITS.tags})</h3>
+        <h3 id="my-topics">Your picks ({value.length} of {LIMITS.tags})</h3>
         {value.length === 0 ? (
           <p class="muted">None yet.</p>
         ) : (

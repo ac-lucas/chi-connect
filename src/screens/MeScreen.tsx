@@ -45,7 +45,7 @@ export function MeScreen({ profile, onEdit, onCatchUp, onRecap, program }: Props
     } catch {
       setWiping(false);
       setWipeFailed(true);
-      announce('Couldn’t delete everything. Close Pebble in other tabs or windows, then try again.');
+      announce('Couldn’t delete everything. Close Drawbridge in other tabs or windows, then try again.');
     }
   }
 
@@ -110,7 +110,7 @@ export function MeScreen({ profile, onEdit, onCatchUp, onRecap, program }: Props
               Nobody is told. Anything waiting for you on the relay is encrypted and deletes itself within a day.
             </p>
             {wipeFailed && (
-              <p class="error">Couldn’t delete everything. Close Pebble in other tabs or windows, then try again.</p>
+              <p class="error">Couldn’t delete everything. Close Drawbridge in other tabs or windows, then try again.</p>
             )}
             <div class="actions">
               <button type="button" class="button danger" ref={confirmRef} onClick={() => void wipe()} disabled={wiping}>

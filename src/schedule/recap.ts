@@ -60,7 +60,7 @@ export function recapText(r: Recap): string {
     r.meetups ? `${r.meetups} ${r.meetups === 1 ? 'meetup' : 'meetups'}.` : '',
     r.people ? `${r.people} new ${r.people === 1 ? 'connection' : 'connections'}.` : '',
     r.catchUp ? `${r.catchUp} to catch up on later${r.papers ? `, ${r.papers} papers` : ''}.` : '',
-    'Made with Pebble.',
+    'Made with Drawbridge.',
   ];
   return lines.filter(Boolean).join('\n');
 }

@@ -1,5 +1,6 @@
 // Everything the Today screen shows from storage, kept current as it changes (see ui/useLive.ts).
 import type { Connection, EnergySetting, Invite, ScheduleItem } from '../../model/types';
+import type { EnergyDays } from '../../schedule/energy';
 import { pendingIncoming } from '../../schedule/invites';
 import { getSetting, listAllSchedule, listConnections, listInvites } from '../../storage/db';
 import { useLive } from '../../ui/useLive';
@@ -7,6 +8,7 @@ import { useLive } from '../../ui/useLive';
 export interface TodayData {
   items: ScheduleItem[];
   energy?: EnergySetting;
+  energyDays?: EnergyDays;
   skipped: string[];
   invites: Invite[];
   /** Incoming invites waiting for an answer. */
@@ -29,9 +31,10 @@ export function useTodayData(clockBucket: number): TodayData {
     useLive(
       async () => {
         const incoming = await pendingIncoming(); // tidies invites first; it can delete some
-        const [items, energy, skipped, invites, connections, dismissed, quiet] = await Promise.all([
+        const [items, energy, energyDays, skipped, invites, connections, dismissed, quiet] = await Promise.all([
           listAllSchedule(),
           getSetting('energy'),
+          getSetting('energyDays'),
           getSetting('skippedBreaks'),
           listInvites(),
           listConnections(),
@@ -41,6 +44,7 @@ export function useTodayData(clockBucket: number): TodayData {
         return {
           items,
           energy,
+          energyDays,
           skipped: skipped ?? [],
           invites,
           incoming,

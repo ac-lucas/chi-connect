@@ -61,3 +61,22 @@ describe('cleanTags', () => {
     expect(cleanTags('not an array')).toEqual([]);
   });
 });
+
+describe('community tags', () => {
+  it('resolve from labels and aliases, and match between people', async () => {
+    const { resolveTag, sharedTags, knownTagById } = await import('./tags');
+    expect(resolveTag('First time here')?.key).toBe('first-time');
+    expect(resolveTag('first-timer')?.key).toBe('first-time');
+    expect(resolveTag('PhD student')?.key).toBe('student');
+    expect(knownTagById('solo')?.label).toBe('Here solo');
+    const mine = [resolveTag('Industry')!, resolveTag('VR')!];
+    const theirs = [resolveTag('industry practitioner')!];
+    expect(sharedTags(mine, theirs).map((t) => t.key)).toEqual(['industry']);
+  });
+
+  it('never tag program sessions', async () => {
+    const { KNOWN_TAGS, COMMUNITY_TAGS } = await import('../data/tags');
+    const topicIds = new Set(KNOWN_TAGS.map((t) => t.id));
+    expect(COMMUNITY_TAGS.some((t) => topicIds.has(t.id))).toBe(false);
+  });
+});

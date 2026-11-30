@@ -23,6 +23,8 @@ interface Props {
   /** Invite more people to the meetup merged into a session (your own), or start one (theirs). */
   onInviteMore: (session: ScheduleItem, invite: Invite) => void;
   onShowShape: (invite: Invite, context: string) => void;
+  /** Hold up this session's open-to-meet drawing. */
+  onOpenToMeet: (session: ScheduleItem) => void;
   /** Just added (an invite you sent): marked for a moment. */
   highlighted?: boolean;
   /** For protected time: a saved session it overlaps. */
@@ -61,7 +63,7 @@ async function leaveOrCancel(r: InviteRow, relay: Transport | null) {
   }
 }
 
-export function DayRow({ r, now, connections, nameOf, relay, onInviteFromSession, onInviteFromBreak, onInviteMore, onShowShape, highlighted, clashWith }: Props) {
+export function DayRow({ r, now, connections, nameOf, relay, onInviteFromSession, onInviteFromBreak, onInviteMore, onShowShape, onOpenToMeet, highlighted, clashWith }: Props) {
   const going = r.kind === 'session' ? alsoGoing(r.item.programSessionId, connections) : [];
   const past = rowEnd(r) <= now;
   const canInvite = rowEnd(r) > now + MIN_INVITE_MS;
@@ -145,6 +147,12 @@ export function DayRow({ r, now, connections, nameOf, relay, onInviteFromSession
         {r.kind === 'protected' && clashWith && <p class="hint">Heads-up: this is during {clashWith}.</p>}
       </div>
       <div class="day-actions" id={actionsId}>
+        {/* Meeting someone new: in sight on every session that hasn't ended. */}
+        {r.kind === 'session' && !past && (
+          <button type="button" class="button secondary" aria-label={`Open to meet at ${r.item.title}`} onClick={() => onOpenToMeet(r.item)}>
+            Open to meet
+          </button>
+        )}
         {r.kind === 'session' && merged && m && (
           <MergedActions session={r.item} meetup={m} relay={relay} onShowShape={onShowShape} canInvite={canInvite} onInviteMore={onInviteMore} open={open} />
         )}
@@ -170,18 +178,20 @@ export function DayRow({ r, now, connections, nameOf, relay, onInviteFromSession
             Remove
           </button>
         )}
-        {open && r.kind === 'break' && (
+        {r.kind === 'break' && (
           <>
-            <button
-              type="button"
-              class="button quiet"
-              disabled={!canInvite}
-              aria-label={`Invite someone to your ${r.brk.kind === 'meal' ? 'lunch' : 'breather'} at ${clock(r.brk.start)}${canInvite ? '' : ' (too late now)'}`}
-              onClick={() => onInviteFromBreak(r.brk)}
-            >
-              Invite
-            </button>
-            {!past && (
+            {/* Always in sight while there's time: turning a break into a meetup is the point of the app. */}
+            {canInvite && (
+              <button
+                type="button"
+                class="button secondary"
+                aria-label={`Invite someone to your ${r.brk.kind === 'meal' ? 'lunch' : 'breather'} at ${clock(r.brk.start)}`}
+                onClick={() => onInviteFromBreak(r.brk)}
+              >
+                {r.brk.kind === 'meal' ? 'Invite someone to lunch' : 'Invite someone'}
+              </button>
+            )}
+            {open && !past && (
               <button type="button" class="button quiet" aria-label={`Skip ${r.brk.kind === 'meal' ? 'lunch' : 'breather'} at ${clock(r.brk.start)}`} onClick={() => void keepingFocus(() => skip(r.brk))}>
                 Skip
               </button>

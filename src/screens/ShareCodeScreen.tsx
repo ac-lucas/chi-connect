@@ -108,7 +108,7 @@ export function ShareCodeScreen({ profile, relay, onDone }: Props) {
     if (!link) return;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Connect with me on Pebble', url: link });
+        await navigator.share({ title: 'Connect with me on Drawbridge', url: link });
         return;
       } catch (e) {
         if ((e as DOMException)?.name === 'AbortError') return; // they closed the share sheet
@@ -198,7 +198,7 @@ export function ShareCodeScreen({ profile, relay, onDone }: Props) {
         </div>
       ) : makeFailed ? (
         <p class="error" role="alert">
-          Couldn’t make your code on this device. Reload Pebble and try again.
+          Couldn’t make your code on this device. Reload Drawbridge and try again.
         </p>
       ) : (
         <p class="muted">Making your QR code…</p>
