@@ -93,7 +93,11 @@ export function ShareCodeScreen({ profile, relay, onDone }: Props) {
   useEffect(() => {
     if (six && sixLeft === 20) announce('20 seconds left on your code. “New code” makes another.');
   }, [six, sixLeft === 20]);
-  const leftSpoken = sixLeft >= 60 ? `${Math.floor(sixLeft / 60)} minute${sixLeft >= 120 ? 's' : ''} ${sixLeft % 60} seconds left` : `${sixLeft} seconds left`;
+  const mins = Math.floor(sixLeft / 60);
+  const secs = sixLeft % 60;
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  /** "1 minute 45 seconds", "2 minutes", "30 seconds": read out instead of "1:45". */
+  const leftSpoken = [mins ? plural(mins, 'minute') : '', secs || !mins ? plural(secs, 'second') : ''].filter(Boolean).join(' ');
 
   async function getSix(speak = true) {
     if (!link || !intro) return;
@@ -159,15 +163,17 @@ export function ShareCodeScreen({ profile, relay, onDone }: Props) {
         <h3 id="six-heading">Your code</h3>
         {six && sixLeft > 0 ? (
           <>
-            <p class="six-code" aria-label={`Your code: ${six.code.split('').join(' ')}`}>
-              {pretty}
+            <p class="six-code">
+              <span aria-hidden="true">{pretty}</span>
+              {/* Digit by digit, so it's read as six numbers, not "one hundred twenty-three thousand…". */}
+              <span class="visually-hidden">Your code: {six.code.split('').join(' ')}</span>
             </p>
             <p class="hint">
               They type it under “Enter a code”. Works once, for{' '}
               <span aria-hidden="true">
-                {Math.floor(sixLeft / 60)}:{String(sixLeft % 60).padStart(2, '0')} more
+                {mins}:{String(secs).padStart(2, '0')} more
               </span>
-              <span class="visually-hidden">2 minutes, {leftSpoken}</span>.
+              <span class="visually-hidden">{leftSpoken} more</span>.
             </p>
           </>
         ) : six ? (

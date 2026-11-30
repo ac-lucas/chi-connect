@@ -10,15 +10,17 @@ export function ProtectForm({
   onCancel,
 }: {
   day: number;
-  /** Saved sessions that day: times during one are marked, and the form starts at the first free slot. */
+  /** Saved sessions and meetups that day: times during one are marked, and the form starts at the first free slot. */
   sessions: { title: string; start: number; end: number }[];
   onAdd: (from: number, minutes: number) => Promise<void>;
   onCancel: () => void;
 }) {
-  const slots = Array.from({ length: (21 - 7) * 4 + 1 }, (_, i) => atMinutes(day, 7 * 60 + i * 15));
+  // Times already past aren't offered: from the quarter hour you're in onwards (all of them on a day ahead).
+  const all = Array.from({ length: (21 - 7) * 4 + 1 }, (_, i) => atMinutes(day, 7 * 60 + i * 15));
+  const open = all.filter((s) => s + 15 * 60_000 > Date.now());
+  const slots = open.length ? open : all.slice(-1);
   const during = (from: number, mins: number) => sessions.find((s) => s.start < from + mins * 60_000 && s.end > from);
-  const upcoming = slots.filter((s) => s > Date.now());
-  const nowSlot = upcoming.find((s) => !during(s, 30)) ?? upcoming[0] ?? slots[0]!;
+  const nowSlot = slots.find((s) => !during(s, 30)) ?? slots[0]!;
   const [from, setFrom] = useState(nowSlot);
   const [minutes, setMinutes] = useState(30);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -44,7 +46,7 @@ export function ProtectForm({
           {slots.map((s) => (
             <option key={s} value={s}>
               {clock(s)}
-              {during(s, 15) ? ' (during a session)' : ''}
+              {during(s, 15) ? ` (during ${during(s, 15)!.title})` : ''}
             </option>
           ))}
         </select>
@@ -59,7 +61,7 @@ export function ProtectForm({
           ))}
         </select>
       </div>
-      {during(from, minutes) && <p class="hint">Heads-up: this is during {during(from, minutes)!.title}.</p>}
+      {during(from, minutes) && <p class="hint">Heads-up: this overlaps {during(from, minutes)!.title}. It stays in your day; only new invites wait.</p>}
       <div class="actions">
         <button type="submit" class="button">
           Protect it

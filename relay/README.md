@@ -15,11 +15,11 @@ A home's ID is the first 128 bits of SHA-256(`pebble-home-v1:` + the device's se
 
 The relay can see which mailboxes belong to one device (they live in its home, and the device asks for them together). It can't read anything in them.
 
-Rate limits are per device (inside its home) and per target mailbox, so a whole venue sharing a few Wi-Fi addresses is fine. Six-digit code limits are per shard. The only per-address limit is a high flood ceiling at the edge, kept in memory per worker isolate. IP addresses are not written to storage; code shards key their limits on a salted hash held in memory only. Request logging (Workers Logs) is switched off in `wrangler.toml`. Cloudflare, as the host, still processes IP addresses to deliver requests and keeps its own logs for a limited time under its privacy policy; it does not publish a fixed period.
+Rate limits are per device (inside its home) and per target mailbox, so a whole venue sharing a few Wi-Fi addresses is fine. Six-digit code limits are per shard. Per-address limits: a high flood ceiling at the edge, and a cap on wrong six-digit guesses per address, both kept in memory and keyed by a salted hash. When a code shard sees a flood of wrong guesses, anyone who has guessed wrong recently is turned away, but a first try still goes through. IP addresses are not written to storage; code shards key their limits on a salted hash held in memory only. Request logging (Workers Logs) is switched off in `wrangler.toml`. Cloudflare, as the host, still processes IP addresses to deliver requests and keeps its own logs for a limited time under its privacy policy; it does not publish a fixed period.
 
 The relay cannot read messages: they are AES-GCM encrypted on the phone with keys from an ECDH (P-256) exchange, so only the two phones hold them. Every code a phone shows carries a fresh public key; the private key never leaves the phone. Requests are sealed to the key in the code they answer, so neither the relay nor anyone who saw that code can open them.
 
-Six-digit codes are the weak spot. The payload behind a code is encrypted with a key derived from the code, which keeps it from casual reading but not from whoever runs the relay (six digits are easy to brute force). That payload is the same public information a QR code shows, but someone running the relay could swap in their own key and stand in the middle of that one request. A password-authenticated key exchange would close that gap later. QR codes and links don't have this problem.
+Six-digit codes: the phone that shows a code puts a small sealed slot on the relay under the code (where to send a request, and a CPace value). The relay is told the six digits to look the slot up. The request that comes back is protected by CPace, a password-authenticated key exchange, so someone who only reads what's stored on the relay can't open it. Whoever runs the relay knows the digits, though, so it could take part in the exchange itself and stand in the middle of that one request. QR codes and links don't have this limit.
 
 ## API (JSON over HTTPS, version 2)
 
@@ -28,7 +28,7 @@ Requests are sent as `text/plain` (a CORS "simple" request: no preflight); the b
 | Method and path | Body | Result |
 | --- | --- | --- |
 | `POST /v2/homes/{home}/sync` | `{ token, add?, keep?, ack? }` | `200 { messages: { [mailboxId]: [{ id, ct, created }] }, more? }`. `add` registers mailboxes; `keep`, if given, is the full list still in use (others are dropped with their mail); `ack` deletes handled messages before fetching. At most 512 KB per reply, shared fairly between mailboxes; `more` means sync again. `403` if the token doesn't own the home. |
-| `POST /v2/homes/{home}/boxes/{box}/messages` | `{ ct, ttl }` (ttl seconds, 60 to 86400) | `201 { id }`; `404` if that mailbox isn't registered; `429` if the mailbox or home is full or flooded |
+| `POST /v2/homes/{home}/boxes/{box}/messages` | `{ ct, ttl }` (ttl seconds, 60 to 86400) | `201 { id }`; `404` if that mailbox isn't registered; `429` if the home is full or the mailbox is flooded (a full mailbox makes room by dropping its oldest message) |
 | `POST /v2/codes` | `{ code, ct }` (the phone picks the code) | `201 { expiresAt }`, `409` if that code is in use |
 | `POST /v2/codes/redeem` | `{ code }` | `200 { ct }` once, then `404`; the code can't be created again until it would have expired |
 

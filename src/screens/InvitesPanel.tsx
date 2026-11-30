@@ -92,7 +92,8 @@ export function InvitesPanel({ invites, items, relay, heldUntil, onAccepted, nee
     <section class="stack" aria-labelledby={invites.length > 0 ? 'invites-heading' : undefined} aria-label={invites.length > 0 ? undefined : 'Invites'}>
       {invites.length > 0 && <h3 id="invites-heading">Invites ({invites.length})</h3>}
       {invites.map((i) => {
-        const clash = items.find((s) => s.type === 'session' && overlaps(s, i));
+        // Anything already in the day at that time: a session, another meetup, or time you protected.
+        const clash = items.find((s) => (s.type === 'session' || s.type === 'invite' || s.type === 'protected') && s.inviteId !== i.id && overlaps(s, i));
         const spot = describeSpot(i.meetingSpot);
         return (
           <article key={i.id} data-row class="card stack invite" aria-labelledby={`inv-${i.id}`}>
@@ -118,7 +119,7 @@ export function InvitesPanel({ invites, items, relay, heldUntil, onAccepted, nee
                 <DoodleGraphic doodle={doodleOr(i.doodle, i.id)} size="4.5rem" label={drawingOf(i.senderName, promptOf(i.prompt))} />
               </span>
             </div>
-            {clash && <p class="hint">Heads-up: overlaps {clash.title}.</p>}
+            {clash && <p class="hint">Heads-up: overlaps {clash.type === 'protected' ? `your ${clash.title} time` : clash.title}.</p>}
             {drawingFor === i.id && <DoodlePad prompt={promptText(i.prompt)} onChange={setMyDoodle} />}
             <div class="actions">
               {drawingFor === i.id ? (
@@ -159,7 +160,7 @@ export async function simulateFrom(from: Connection, nextBreak: PlannedBreak | n
   const start = nextBreak ? nextBreak.start : Math.ceil((Date.now() + 30 * 60_000) / (15 * 60_000)) * 15 * 60_000;
   const end = nextBreak ? nextBreak.end : start + 30 * 60_000;
   const isMeal = meal ?? nextBreak?.kind === 'meal';
-  await simulateIncoming(from, {
+  return simulateIncoming(from, {
     kind: isMeal ? 'meal' : 'break-together',
     start,
     end,
@@ -172,16 +173,33 @@ export async function simulateFrom(from: Connection, nextBreak: PlannedBreak | n
 export function SimulateInvite({ connections, nextBreak }: { connections: Connection[]; nextBreak: PlannedBreak | null }) {
   const demo = connections.filter((c) => c.demo && c.state === 'connected');
   if (!demo.length) return null;
+  const [sent, setSent] = useState<string | null>(null);
   async function simulate() {
     const from = demo[Math.floor(Math.random() * demo.length)]!;
-    await simulateFrom(from, nextBreak);
-    announce(`${from.profile.displayName} sent you an invite. It’s at the top of Today.`);
+    const inv = await simulateFrom(from, nextBreak);
+    setSent(`${from.profile.displayName} sent you an invite. It’s in Invites, near the top of Today.`);
+    // Take them to it: the new card is near the top, usually off screen from down here.
+    setTimeout(() => {
+      const card = document.getElementById(`inv-${inv.id}`);
+      if (!card) return;
+      card.setAttribute('tabindex', '-1');
+      card.scrollIntoView({ block: 'center' });
+      card.focus({ preventScroll: true });
+    }, 150);
   }
   return (
-    <div class="actions">
-      <button type="button" class="button quiet" onClick={() => void simulate()}>
-        Simulate an invite
-      </button>
+    <div class="stack">
+      <div class="actions">
+        <button type="button" class="button quiet" onClick={() => void simulate()}>
+          Simulate an invite
+        </button>
+      </div>
+      {/* Read out, and shown for anyone who scrolls back down. */}
+      {sent && (
+        <p class="hint" role="status">
+          {sent}
+        </p>
+      )}
     </div>
   );
 }

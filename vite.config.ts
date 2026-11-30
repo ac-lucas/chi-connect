@@ -39,7 +39,7 @@ export default defineConfig(({ mode }) => ({
       manifest: {
         name: 'Drawbridge',
         short_name: 'Drawbridge',
-        description: 'Remember the people you meet.',
+        description: 'Meet people at your own pace, and find each other by drawing.',
         theme_color: '#1d3557',
         background_color: '#ffffff',
         display: 'standalone',

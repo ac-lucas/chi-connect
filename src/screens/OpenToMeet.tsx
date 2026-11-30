@@ -2,7 +2,7 @@
 // someone new there holds up the same one, so you can spot each other across the room and go say hi. Nothing is
 // sent anywhere: every phone makes the drawing from the session's public ID (or the day, for lunch). Connecting
 // still needs both people to add each other (scan or code), as always.
-import { doodleColor, generateDoodle } from '../schedule/doodle';
+import { describeGenerated, doodleColor, generateDoodle } from '../schedule/doodle';
 import { DoodleReplay } from './DoodleCard';
 import { HoldUpButton, HoldUpDialog } from './HoldUpDialog';
 
@@ -13,6 +13,7 @@ export function OpenToMeetView({ sessionKey, title, onConnect, onClose }: { sess
   const seed = openSeed(sessionKey);
   const c = doodleColor(seed);
   const where = sessionKey.startsWith('lunch:') ? 'lunch' : 'this session';
+  const shows = describeGenerated(seed);
   return (
     <HoldUpDialog
       bg={c.bg}
@@ -20,7 +21,7 @@ export function OpenToMeetView({ sessionKey, title, onConnect, onClose }: { sess
       lead={<>Anyone open to meet at {where} is holding up this same drawing. Spot one? Go say hi.</>}
       srHint={`Others open to meeting someone at ${where} show this same drawing, so sighted people can spot you and come over.`}
       onClose={onClose}
-      art={<DoodleReplay items={[{ doodle: generateDoodle(seed), label: `The open-to-meet drawing for ${title}` }]} fg={c.fg} bg={c.bg} />}
+      art={<DoodleReplay items={[{ doodle: generateDoodle(seed), label: `The open-to-meet drawing for ${title}: ${shows}` }]} fg={c.fg} bg={c.bg} />}
       title="Open to meet"
       actions={
         onConnect && (
@@ -29,6 +30,9 @@ export function OpenToMeetView({ sessionKey, title, onConnect, onClose }: { sess
           </HoldUpButton>
         )
       }
-    />
+    >
+      {/* In words too, so it can be said out loud ("look for a star and a moon") or read by a screen reader. */}
+      <p class="findme-picked">{shows[0]!.toUpperCase() + shows.slice(1)}</p>
+    </HoldUpDialog>
   );
 }

@@ -241,7 +241,7 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
       {protecting && (
         <ProtectForm
           day={day}
-          sessions={dayItems.filter((i) => i.type === 'session')}
+          sessions={dayItems.filter((i) => i.type === 'session' || i.type === 'invite')}
           onAdd={async (from, minutes) => {
             await addProtected('recharge', from, minutes);
             closeProtect();

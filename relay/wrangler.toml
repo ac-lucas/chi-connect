@@ -27,5 +27,8 @@ new_sqlite_classes = ["HomeObject", "CodesObject"]
 deleted_classes = ["RelayObject"]
 
 [vars]
-# Browser origins allowed to call the relay. Update when the site name changes.
-ALLOWED_ORIGINS = "https://ac-lucas.github.io,http://localhost:5173,http://localhost:4173"
+# Browser origins allowed to call the relay. Update when the site moves (a custom domain goes here).
+# Production only: for `wrangler dev`, put localhost origins in relay/.dev.vars (git-ignored), e.g.
+#   ALLOWED_ORIGINS="http://localhost:5173,http://localhost:4173"
+# The Node dev server (src/dev-server.ts) has its own localhost list.
+ALLOWED_ORIGINS = "https://ac-lucas.github.io"

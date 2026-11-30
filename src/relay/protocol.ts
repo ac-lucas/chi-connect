@@ -80,6 +80,16 @@ export function introPayload(profile: SharedProfile, intro: Intro): ConnectPaylo
 
 const HELLO_VERSION = 2;
 
+/** A new connection waiting on a yes (either way round), with the defaults every request starts with. */
+const pendingConnection = (c: Omit<Connection, 'id' | 'via' | 'scheduleSharing' | 'sharedSessionIds' | 'demo'>): Connection => ({
+  id: randomId(),
+  via: 'request',
+  scheduleSharing: false,
+  sharedSessionIds: [],
+  demo: false,
+  ...c,
+});
+
 /** B: send a request to the person whose one-way code we read. Returns our pending connection. */
 export async function sendRequest(t: Transport, home: Home, theirs: ConnectPayload, me: SharedProfile, now = Date.now()): Promise<Connection> {
   if (theirs.mode !== 'r' || !theirs.mailboxId) throw new Error('not-a-request-code');
@@ -93,8 +103,7 @@ export async function sendRequest(t: Transport, home: Home, theirs: ConnectPaylo
   const sealed = await seal(await mailboxKey(hs, 'hello', theirs.mailboxId), { t: 'hello', v: HELLO_VERSION, code: myCode }, theirs.mailboxId);
   // Our public key goes first, in the clear: A needs it to work out the key that opens the rest.
   await t.send(theirs.mailboxId, key.publicKey + sealed, MESSAGE_TTL_S);
-  return {
-    id: randomId(),
+  return pendingConnection({
     profile: theirs.profile,
     state: 'pending-sent',
     requestedAt: now,
@@ -102,11 +111,7 @@ export async function sendRequest(t: Transport, home: Home, theirs: ConnectPaylo
     theirNonce: theirs.nonce,
     // The private key is used once, here, and then dropped: later messages use the pair secret.
     sharedSecret: await pairSecret(key.privateKey, mine, theirs),
-    via: 'request',
-    scheduleSharing: false,
-    sharedSessionIds: [],
-    demo: false,
-  };
+  });
 }
 
 /**
@@ -141,19 +146,14 @@ export async function openHello(intro: Intro, ct: string, now = Date.now(), sent
   // The key inside must be the one the hello was sealed with, so nobody can wrap someone else's code.
   if (theirs.mode !== 'r' || !theirs.mailboxId || theirs.nonce === intro.nonce || theirs.publicKey !== senderKey) return null;
   if (theirs.mailboxId === intro.mailboxId) return null; // pointing us at our own mailbox: refuse
-  return {
-    id: randomId(),
+  return pendingConnection({
     profile: theirs.profile,
     state: 'pending-received',
     requestedAt: now,
     mailboxId: theirs.mailboxId,
     theirNonce: theirs.nonce,
     sharedSecret: await pairSecret(intro.privateKey, intro, theirs),
-    via: 'request',
-    scheduleSharing: false,
-    sharedSessionIds: [],
-    demo: false,
-  };
+  });
 }
 
 /** A: approve a request. Sends "accept" to B and returns the connected connection. */
@@ -422,8 +422,7 @@ export async function sendCodeRequest(t: Transport, home: Home, slot: CodeSlot, 
   const mine = { mode: 'r' as const, nonce, publicKey: key.publicKey, mailboxId: box, expiresAt: now + INTRO_TTL_MS, profile: me };
   const sealed = await seal(await mailboxKey(isk, 'hello', slot.mailboxId), { t: 'hello', v: CODE_HELLO_VERSION, code: await encodeCode(mine) }, slot.mailboxId);
   await t.send(slot.mailboxId, CODE_HELLO + mineCpace.Y + sealed, MESSAGE_TTL_S);
-  return {
-    id: randomId(),
+  return pendingConnection({
     profile: { displayName: `Code ${slot.code.slice(0, 3)} ${slot.code.slice(3)}` },
     awaitingCard: true,
     state: 'pending-sent',
@@ -431,11 +430,7 @@ export async function sendCodeRequest(t: Transport, home: Home, slot: CodeSlot, 
     myMailboxId: box,
     theirNonce: slot.nonce,
     sharedSecret: await pairSecret(key.privateKey, mine, { nonce: slot.nonce, publicKey: slot.publicKey }),
-    via: 'request',
-    scheduleSharing: false,
-    sharedSessionIds: [],
-    demo: false,
-  };
+  });
 }
 
 /** A: open a hello sent with one of this intro's six-digit codes. Null if it isn't one, or doesn't open. */
@@ -463,8 +458,7 @@ export async function openCodeHello(intro: Intro, ct: string, now = Date.now(), 
     }
     if (theirs.mode !== 'r' || !theirs.mailboxId || theirs.nonce === intro.nonce || theirs.mailboxId === intro.mailboxId) return null;
     used?.(share.sid);
-    return {
-      id: randomId(),
+    return pendingConnection({
       profile: theirs.profile,
       state: 'pending-received',
       requestedAt: now,
@@ -472,11 +466,7 @@ export async function openCodeHello(intro: Intro, ct: string, now = Date.now(), 
       theirNonce: theirs.nonce,
       sharedSecret: await pairSecret(intro.privateKey, intro, theirs),
       sendCard: true,
-      via: 'request',
-      scheduleSharing: false,
-      sharedSessionIds: [],
-      demo: false,
-    };
+    });
   }
   return null;
 }

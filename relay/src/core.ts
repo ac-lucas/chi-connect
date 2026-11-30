@@ -52,8 +52,11 @@ export const BUDGETS = {
   /** Six-digit codes made or redeemed per client address (a venue shares addresses, so generous). */
   'code-create': 300,
   'code-redeem': 300,
-  /** Failed redeems in one code shard, from everyone: online guessing stops at this rate. */
+  /** Failed redeems in one code shard, from everyone. Past this, anyone who has missed recently is turned away
+   * (online guessing stops), but someone typing a code for the first time still gets through. */
   'code-miss': 2000,
+  /** Failed redeems per client address: a person mistyping a few times is fine; a guesser is stopped early. */
+  'code-miss-client': 30,
   /** Edge ceiling per client address (an IPv4 address or an IPv6 /64), for floods only. */
   edge: 30_000,
 } as const;
@@ -79,6 +82,11 @@ export class RateLimiter {
     }
     e.n += 1;
     return e.n <= BUDGETS[bucket];
+  }
+  /** Requests `key` has made in `bucket` this window. Doesn't count one. */
+  used(key: string, bucket: Bucket, now: number): number {
+    const e = this.counts.get(`${bucket}:${key}`);
+    return e && now - e.start < WINDOW_MS ? e.n : 0;
   }
   /** Has `key` already used up `bucket`? Doesn't count a request. */
   spent(key: string, bucket: Bucket, now: number): boolean {
@@ -253,17 +261,30 @@ export class HomeCore {
     return ok(more ? { messages, more } : { messages });
   }
 
-  /** Anyone holding a mailbox address can leave a message: { ct, ttl }. */
+  /**
+   * Anyone holding a mailbox address can leave a message: { ct, ttl }. Needs no migrate() first: a home that was
+   * never set up has no tables, and a send to it is a plain 404 that writes nothing.
+   */
   send(box: string, body: unknown, now: number): RelayResponse {
     const b = obj(body);
     const ct = b?.ct;
     const ttl = b?.ttl;
     if (typeof ct !== 'string' || ct.length === 0 || ct.length > LIMITS.ctChars || !CT.test(ct)) return fail(400, 'bad-request');
     if (typeof ttl !== 'number' || !Number.isInteger(ttl) || ttl < LIMITS.ttlMinS || ttl > LIMITS.ttlMaxS) return fail(400, 'bad-request');
-    if (!this.sql.all('SELECT 1 FROM boxes WHERE id = ?', box).length) return fail(404, 'no-such-mailbox');
+    let known = false;
+    try {
+      known = this.sql.all('SELECT 1 FROM boxes WHERE id = ?', box).length > 0;
+    } catch {
+      // No tables: this home was never set up.
+    }
+    if (!known) return fail(404, 'no-such-mailbox');
     if (!this.limiter.hit(box, 'send-box', now) || !this.limiter.hit('home', 'send-home', now)) return fail(429, 'mailbox-full');
     const [{ n } = { n: 0 }] = this.sql.all<{ n: number }>('SELECT COUNT(*) AS n FROM messages WHERE box = ? AND expires > ?', box, now);
-    if (n >= LIMITS.messagesPerBox) return fail(429, 'mailbox-full');
+    // A full mailbox makes room by dropping its oldest message, so junk from someone who saw a code can't keep a
+    // real request out until the owner next syncs. (The per-mailbox send limit above caps how fast junk arrives.)
+    if (n >= LIMITS.messagesPerBox) {
+      this.sql.run('DELETE FROM messages WHERE id IN (SELECT id FROM messages WHERE box = ? ORDER BY created LIMIT ?)', box, n - LIMITS.messagesPerBox + 1);
+    }
     const [{ total } = { total: 0 }] = this.sql.all<{ total: number }>('SELECT COUNT(*) AS total FROM messages');
     if (total >= LIMITS.messagesPerHome) return fail(429, 'mailbox-full');
     const id = randomId();
@@ -317,12 +338,17 @@ export class CodesCore {
    */
   redeem(body: unknown, clientKey: string, now: number): RelayResponse {
     if (!this.limiter.hit(clientKey, 'code-redeem', now)) return fail(429, 'slow-down');
-    if (this.limiter.spent('shard', 'code-miss', now)) return fail(429, 'slow-down');
+    // Guessing limits. A client that keeps missing is stopped on its own. Once the whole shard has seen too many
+    // misses, anyone who has missed recently is stopped too, but a first try still goes through: a flood of wrong
+    // guesses can't lock every attendee out of codes.
+    const missed = this.limiter.used(clientKey, 'code-miss-client', now);
+    if (this.limiter.spent(clientKey, 'code-miss-client', now) || (missed > 0 && this.limiter.spent('shard', 'code-miss', now))) return fail(429, 'slow-down');
     const code = obj(body)?.code;
     if (typeof code !== 'string' || !CODE.test(code)) return fail(400, 'bad-request');
     const row = this.sql.all<{ ct: string }>('SELECT ct FROM codes WHERE code = ? AND expires > ?', code, now)[0];
     if (!row || row.ct === '') {
       this.limiter.hit('shard', 'code-miss', now);
+      this.limiter.hit(clientKey, 'code-miss-client', now);
       return fail(404, 'no-such-code');
     }
     this.sql.run("UPDATE codes SET ct = '' WHERE code = ?", code);

@@ -408,9 +408,33 @@ export async function seedDemoScheduleOnce(items: ScheduleItem[]): Promise<boole
   return true;
 }
 
+/** Demo people are named "… (demo)". Phones seeded before that get the new names once, invites included. */
+async function labelDemoPeople(): Promise<void> {
+  const names = new Map(DEMO_CONNECTIONS.map((c) => [c.id, c.profile.displayName]));
+  const tx = (await db()).transaction(['connections', 'invites'], 'readwrite');
+  let touched = false;
+  const renamed = new Map<string, string>();
+  for (const c of await tx.objectStore('connections').getAll()) {
+    const name = c.demo ? names.get(c.id) : undefined;
+    if (name && c.profile.displayName !== name) {
+      renamed.set(c.profile.displayName, name);
+      await tx.objectStore('connections').put({ ...c, profile: { ...c.profile, displayName: name } });
+      touched = true;
+    }
+  }
+  if (renamed.size) {
+    for (const i of await tx.objectStore('invites').getAll()) {
+      const name = renamed.get(i.senderName);
+      if (name && !i.outgoing) await tx.objectStore('invites').put({ ...i, senderName: name });
+    }
+  }
+  await tx.done;
+  if (touched) changed('connections', 'invites');
+}
+
 /** Add the demo connections once. Removing them later is respected: they are not re-added. */
 export async function seedDemoOnce(now = Date.now()): Promise<void> {
-  if (await getSetting('demoSeeded')) return;
+  if (await getSetting('demoSeeded')) return labelDemoPeople();
   const tx = (await db()).transaction(['connections', 'notes', 'settings'], 'readwrite');
   for (const c of DEMO_CONNECTIONS) await tx.objectStore('connections').put({ ...c, connectedAt: now });
   for (const n of DEMO_NOTES) await tx.objectStore('notes').put({ ...n, createdAt: now });

@@ -3,7 +3,7 @@
 // of six-digit codes. Each object is strongly consistent, so a code can only be redeemed once. Platform
 // behavior (limits, billing, alarms): verify against current docs.
 import { DurableObject } from 'cloudflare:workers';
-import { clientPrefix, codeShard, CodesCore, HomeCore, RateLimiter, type RelayResponse, type Sql } from './core';
+import { clientPrefix, codeShard, CodesCore, HomeCore, homeIdFor, ID, RateLimiter, type RelayResponse, type Sql } from './core';
 
 export interface Env {
   HOME: DurableObjectNamespace<HomeObject>;
@@ -42,24 +42,30 @@ export class HomeObject extends DurableObject<Env> {
   private core: HomeCore | null = null;
   private coreHome = '';
 
-  private homeCore(homeId: string): HomeCore {
+  private migrated = false;
+  /** `setUp`: create the tables if needed. Only a sync by the owner does that; a send to an unknown home writes nothing. */
+  private homeCore(homeId: string, setUp: boolean): HomeCore {
     if (!this.core || this.coreHome !== homeId) {
       this.core = new HomeCore(sqlOf(this.ctx), homeId);
       this.coreHome = homeId;
+      this.migrated = false;
+    }
+    if (setUp && !this.migrated) {
       this.core.migrate();
+      this.migrated = true;
     }
     return this.core;
   }
 
   async sync(homeId: string, body: unknown): Promise<Reply> {
-    const core = this.homeCore(homeId);
+    const core = this.homeCore(homeId, true);
     const r = await core.sync(body, Date.now());
     await wakeFor(this.ctx, core.nextWake(Date.now()));
     return reply(r);
   }
 
   async send(homeId: string, box: string, body: unknown): Promise<Reply> {
-    const core = this.homeCore(homeId);
+    const core = this.homeCore(homeId, false);
     const r = core.send(box, body, Date.now());
     if (r.status === 201) await wakeFor(this.ctx, core.nextWake(Date.now()));
     return reply(r);
@@ -113,6 +119,12 @@ export class CodesObject extends DurableObject<Env> {
 
 /** Per-isolate flood ceiling per client address. Approximate by design: a coarse guard, not the real limits. */
 const edge = new RateLimiter();
+/** Random salt for the edge limiter's keys, in memory only, so it never holds addresses themselves. */
+const edgeSalt = Array.from(crypto.getRandomValues(new Uint8Array(16))).join('.');
+async function edgeKey(ip: string): Promise<string> {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${edgeSalt}|${clientPrefix(ip)}`)));
+  return Array.from(h.slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 /**
  * Read the body without ever holding more than MAX_BODY_BYTES: a missing or false Content-Length
@@ -182,7 +194,7 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (request.method !== 'POST') return json(405, { error: 'method' }, cors);
     const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
-    if (!edge.hit(clientPrefix(ip), 'edge', Date.now())) return json(429, { error: 'slow-down' }, cors);
+    if (!edge.hit(await edgeKey(ip), 'edge', Date.now())) return json(429, { error: 'slow-down' }, cors);
 
     const declared = Number(request.headers.get('Content-Length') ?? '0');
     if (declared > MAX_BODY_BYTES) return json(413, { error: 'too-large' }, cors);
@@ -199,6 +211,9 @@ export default {
     let res: Reply | null = null;
     let m: RegExpExecArray | null;
     if ((m = /^\/v2\/homes\/([A-Za-z0-9_-]{22})\/sync$/.exec(path))) {
+      // Check the token here, before the home is touched: a wrong one never starts an object or writes anything.
+      const token = (body as { token?: unknown } | undefined)?.token;
+      if (typeof token !== 'string' || !ID.test(token) || (await homeIdFor(token)) !== m[1]) return json(403, { error: 'not-yours' }, cors);
       res = await env.HOME.get(env.HOME.idFromName(m[1]!)).sync(m[1]!, body);
     } else if ((m = /^\/v2\/homes\/([A-Za-z0-9_-]{22})\/boxes\/([A-Za-z0-9_-]{22})\/messages$/.exec(path))) {
       res = await env.HOME.get(env.HOME.idFromName(m[1]!)).send(m[1]!, m[2]!, body);

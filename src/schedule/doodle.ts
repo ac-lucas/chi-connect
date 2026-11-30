@@ -478,6 +478,12 @@ export const drawingOf = (name: string, prompt?: string) => (prompt ? `${name}â€
 /** A drawing for someone who skips drawing, ready to send: a picked one, made fresh, sent like a real one. */
 export const skippedDoodle = (): string => encodeDoodle(makeForMe());
 
+/** Words for a list: "a star", "a star and a moon", "a star, a moon and a wave". */
+const sayList = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : (xs[0] ?? ''));
+
+/** What a drawing made from `seed` shows, in words ("a star and a moon"), for screen readers and for telling someone. */
+export const describeGenerated = (seed: string): string => sayList(doodleRecipe(seed).shapes.map((n) => SHAPE_SAY[n] ?? `a ${n}`));
+
 /**
  * The drawing two people check when connecting face to face: made from a seed both phones share, so both show the
  * same one. `word` names it ("Blue: star and moon") so it can be read out and compared without looking.

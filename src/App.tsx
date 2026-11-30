@@ -29,13 +29,13 @@ type Screen =
   /** Making your profile, opened when something needs it (connecting, inviting, saying yes). */
   | { kind: 'setup'; reason: string }
   | { kind: 'edit' }
-  | { kind: 'connect'; code?: string }
-  | { kind: 'share' }
+  | { kind: 'connect'; code?: string; from?: 'today' }
+  | { kind: 'share'; from?: 'today' }
   | { kind: 'sessions'; day: number }
   | { kind: 'invite'; draft: InviteDraft }
   | { kind: 'catchup' }
   | { kind: 'recap' }
-  | { kind: 'enter-code' }
+  | { kind: 'enter-code'; from?: 'today' }
   | { kind: 'request'; theirs: ConnectPayload }
   | { kind: 'person'; id: string; justConnected?: boolean };
 
@@ -204,6 +204,14 @@ export function App() {
     setScreen({ kind: 'tabs' });
     window.scrollTo(0, 0);
   };
+  /** Where Today was scrolled when Connect was opened from it, so closing Connect puts you back there. */
+  const todayScroll = useRef(0);
+  const backFrom = (from: 'today' | undefined) => {
+    if (from !== 'today') return goTab('people');
+    goTab('today');
+    const y = todayScroll.current;
+    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+  };
 
   let body;
   if (loadError) {
@@ -255,7 +263,9 @@ export function App() {
         relay={relay}
         initialCode={screen.code}
         onOneWayCode={relay ? (theirs) => setScreen({ kind: 'request', theirs }) : undefined}
-        onCancel={() => goTab('people')}
+        onCancel={() => backFrom(screen.from)}
+        onShareCode={relay ? () => setScreen({ kind: 'share', from: screen.from }) : undefined}
+        onEnterCode={relay ? () => setScreen({ kind: 'enter-code', from: screen.from }) : undefined}
         onConnected={(id) => {
           setTab('people');
           setScreen({ kind: 'person', id, justConnected: true });
@@ -263,7 +273,7 @@ export function App() {
       />
     );
   } else if (profile && screen.kind === 'share' && relay) {
-    body = <ShareCodeScreen profile={profile} relay={relay} onDone={() => goTab('people')} />;
+    body = <ShareCodeScreen profile={profile} relay={relay} onDone={() => backFrom(screen.from)} />;
   } else if (profile && screen.kind === 'enter-code' && relay) {
     body = (
       <EnterCodeScreen
@@ -274,7 +284,7 @@ export function App() {
           setTab('people');
           setScreen({ kind: 'person', id });
         }}
-        onCancel={() => goTab('people')}
+        onCancel={() => backFrom(screen.from)}
       />
     );
   } else if (profile && screen.kind === 'request' && relay) {
@@ -335,10 +345,10 @@ export function App() {
         })}
         resumeYes={resumeYes}
         onResumed={() => setResumeYes(null)}
-        onConnect={() => withProfile('To connect, they need to know who you are.', () => {
-          setTab('people');
-          setScreen({ kind: 'connect' });
-        })}
+        onConnect={() => {
+          todayScroll.current = window.scrollY;
+          withProfile('To connect, they need to know who you are.', () => setScreen({ kind: 'connect', from: 'today' }));
+        }}
         day={todayDay}
         onDayChange={setTodayDay}
         highlight={highlight}

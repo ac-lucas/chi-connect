@@ -23,7 +23,11 @@ export function AddSessionsScreen({ program, initialDay, onDone }: Props) {
   const days = useMemo(() => programDays(program), [program]);
   const [day, setDay] = useState(days.includes(initialDay) ? initialDay : days[0]!);
   const [query, setQuery] = useState('');
-  const saved = useLive(async () => (await listAllSchedule()).filter((s) => s.type === 'session'), ['schedule']) ?? [];
+  const all = useLive(listAllSchedule, ['schedule']) ?? [];
+  const saved = all.filter((s) => s.type === 'session');
+  /** What a new session could clash with: other sessions, meetups and time you protected. */
+  const plans = all.filter((s) => s.type === 'session' || s.type === 'invite' || s.type === 'protected');
+  const clashLabel = (x: (typeof all)[number]) => (x.type === 'protected' ? `your ${x.title} time` : x.title);
   const people = useLive(listConnections, ['connections']) ?? [];
 
   const results = useMemo(() => searchSessions(program, query, day), [program, query, day]);
@@ -65,8 +69,8 @@ export function AddSessionsScreen({ program, initialDay, onDone }: Props) {
         start: s.start,
         end: s.end,
       });
-      const clash = saved.find((x) => overlaps(x, s));
-      announce(clash ? `Added ${s.title}. It overlaps ${clash.title}.` : `Added ${s.title}.`);
+      const clash = plans.find((x) => overlaps(x, s));
+      announce(clash ? `Added ${s.title}. It overlaps ${clashLabel(clash)}.` : `Added ${s.title}.`);
     }
   }
 
@@ -103,7 +107,7 @@ export function AddSessionsScreen({ program, initialDay, onDone }: Props) {
         <ul class="sessions">
           {results.map((s) => {
             const isSaved = savedBySession.has(s.id);
-            const clash = !isSaved && saved.find((x) => overlaps(x, s));
+            const clash = !isSaved && plans.find((x) => overlaps(x, s));
             return (
               <li key={s.id} class={`session-row card${isSaved ? ' saved' : ''}`}>
                 <div class="session-main">
@@ -117,7 +121,7 @@ export function AddSessionsScreen({ program, initialDay, onDone }: Props) {
                     {FORMAT_LABELS[s.format]}
                     {s.topics.length > 0 && ` · ${s.topics.map((t) => knownTagById(t)?.label ?? t).join(', ')}`}
                   </p>
-                  {clash && <p class="hint">Overlaps {clash.title}.</p>}
+                  {clash && <p class="hint">Overlaps {clashLabel(clash)}.</p>}
                   {(() => {
                     const going = alsoGoing(s.id, people);
                     return going.length ? <p class="also-going">Going: {namesList(going)}</p> : null;

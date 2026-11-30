@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { COMMUNITY_TAGS } from '../data/tags';
 import { knownTag, resolveTag, searchKnownTags } from '../model/tags';
 import { LIMITS } from '../model/text';
@@ -22,6 +22,12 @@ export function TagPicker({ value, onChange }: Props) {
   const matches = useMemo(() => searchKnownTags(query), [query]);
   const typed = resolveTag(query);
   const canAddTyped = typed && !selected.has(typed.key) && !matches.some((m) => m.id === typed.key);
+  // While typing, say how many topics match (after a pause, so it isn't read out on every key).
+  useEffect(() => {
+    if (!query.trim()) return;
+    const t = setTimeout(() => announce(matches.length ? `${matches.length} matching topic${matches.length === 1 ? '' : 's'}.` : canAddTyped ? 'No matches. You can add it as your own topic.' : 'No matches.'), 700);
+    return () => clearTimeout(t);
+  }, [query]);
 
   function add(tag: Tag, source: 'here' | 'topics' = 'topics') {
     from.current = source;

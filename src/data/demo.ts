@@ -11,7 +11,7 @@ export const DEMO_CONNECTIONS: Connection[] = [
   {
     id: 'demo-mina',
     profile: {
-      displayName: 'Mina Okafor',
+      displayName: 'Mina Okafor (demo)',
       role: 'PhD student',
       company: 'Lagos Design Lab',
       city: 'Lagos',
@@ -26,7 +26,7 @@ export const DEMO_CONNECTIONS: Connection[] = [
   {
     id: 'demo-tomas',
     profile: {
-      displayName: 'Tomás Reyes',
+      displayName: 'Tomás Reyes (demo)',
       role: 'Interaction designer',
       company: 'Studio Marea',
       city: 'Valparaíso',
@@ -41,7 +41,7 @@ export const DEMO_CONNECTIONS: Connection[] = [
   {
     id: 'demo-yuki',
     profile: {
-      displayName: 'Yuki Tanaka (田中 由紀)',
+      displayName: 'Yuki Tanaka (田中 由紀) (demo)',
       role: 'UX researcher',
       company: 'Kansai Lab',
       city: 'Osaka',

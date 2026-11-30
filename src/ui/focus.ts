@@ -12,7 +12,7 @@ function headingOf(el: Element | null): HTMLElement | null {
 const mainHeading = () => document.querySelector<HTMLElement>('main h2');
 
 /** Check again over about a second: the change may finish after the screen's own refresh, which isn't awaited. */
-const CHECKS_MS = [0, 50, 150, 300, 600, 1000];
+const CHECKS_MS = [0, 50, 150, 300, 600, 1000, 1500];
 
 /**
  * Call before a change that may remove the focused control. Returns a function to call once the change is
@@ -26,11 +26,14 @@ export function holdFocus(from: Element | null = document.activeElement): () => 
   const next = row?.nextElementSibling ?? null;
   const prev = row?.previousElementSibling ?? null;
   const heading = headingOf(origin);
-  const settle = (): boolean => {
+  const settle = (last: boolean): boolean => {
     const active = document.activeElement;
     if (active && active !== document.body && active !== origin) return true; // focus was moved on purpose
     if (origin?.isConnected && active === origin) return false; // still there: keep waiting
     if (origin?.isConnected) {
+      // Focus fell to the page (a button disabled while busy does that) but the control is still there. It may
+      // be about to go (a screen refresh after the change), so wait; put focus back only if it's still there at the end.
+      if (!last) return false;
       origin.focus();
       return true;
     }
@@ -51,7 +54,7 @@ export function holdFocus(from: Element | null = document.activeElement): () => 
   return () => {
     let i = 0;
     const step = () => {
-      if (settle() || ++i >= CHECKS_MS.length) return;
+      if (settle(i === CHECKS_MS.length - 1) || ++i >= CHECKS_MS.length) return;
       setTimeout(step, CHECKS_MS[i]! - CHECKS_MS[i - 1]!);
     };
     setTimeout(step, 0);

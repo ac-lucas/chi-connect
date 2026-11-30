@@ -44,7 +44,7 @@ body {
   background: var(--bg);
   color: var(--fg);
   font: 1rem/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  overflow-wrap: anywhere; /* long names and non-Latin text must not break layout */
+  overflow-wrap: break-word; /* long names and non-Latin text wrap instead of overflowing, without splitting ordinary words */
 }
 h1, h2, h3 { line-height: 1.25; margin: 0 0 0.5rem; }
 h2 { font-size: 1.5rem; }
@@ -84,7 +84,7 @@ main { padding-bottom: 6rem; }
   background: none; border: 0; color: var(--muted);
   font: inherit; font-size: 0.9375rem;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem;
-  cursor: pointer;
+  cursor: pointer; position: relative;
 }
 .tabbar button[aria-current='page'] { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 0.3em; }
 .tabbar .glyph { font-size: 1.25rem; line-height: 1; }
@@ -129,10 +129,12 @@ input[type='text'], input[type='url'], input[type='search'], input[type='date'],
   border: 2px solid var(--border); border-radius: 0.5rem; width: 100%;
 }
 input[aria-invalid='true'] { border-color: var(--danger); }
-fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space); margin: 0; }
+fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space); margin: 0; min-inline-size: 0; }
+/* Grid and flex children may shrink below their longest word, so large text wraps instead of running off screen. */
+.day-row > *, .energy-option > *, .card > *, .actions > * { min-width: 0; }
 legend { font-weight: 700; padding: 0 0.25rem; }
-.check { display: flex; align-items: center; gap: 0.75rem; min-height: var(--min-target); }
-.check input { width: 1.375rem; height: 1.375rem; accent-color: var(--accent); }
+.check { display: flex; align-items: flex-start; gap: 0.75rem; min-height: var(--min-target); padding-block: 0.375rem; }
+.check input { width: 1.375rem; height: 1.375rem; accent-color: var(--accent); margin-top: 0.125rem; flex: none; }
 
 /* Chips (topic tags). Selected state uses a tick and weight as well as color. */
 .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
@@ -161,10 +163,11 @@ legend { font-weight: 700; padding: 0 0.25rem; }
 .scanner-frame { border-radius: var(--radius); overflow: hidden; background: #000; max-width: 28rem; margin: 0 auto; aspect-ratio: 1; }
 .scanner-frame[hidden] { display: none; }
 .scanner-frame video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.segmented { display: flex; border: 2px solid var(--accent); border-radius: 999px; overflow: hidden; }
+/* Wraps whole buttons onto new rows at large text sizes (never splits a label), so the corners are rounded, not a pill. */
+.segmented { display: flex; flex-wrap: wrap; border: 2px solid var(--accent); border-radius: var(--radius); overflow: hidden; }
 .segmented button {
-  flex: 1; min-height: var(--min-target); border: 0; background: transparent; color: var(--accent);
-  font: inherit; font-weight: 600; cursor: pointer; padding: 0.5rem;
+  flex: 1 1 auto; min-height: var(--min-target); border: 0; background: transparent; color: var(--accent);
+  font: inherit; font-weight: 600; cursor: pointer; padding: 0.5rem 0.75rem; white-space: nowrap;
 }
 .segmented button[aria-pressed='true'] { background: var(--accent); color: var(--accent-fg); text-decoration: underline; text-underline-offset: 0.3em; }
 .match { border-width: 2px; border-color: var(--accent); }
@@ -176,7 +179,6 @@ details summary { cursor: pointer; min-height: var(--min-target); display: flex;
 
 .six-code { font-size: 2.5rem; font-weight: 800; letter-spacing: 0.08em; margin: 0; font-variant-numeric: tabular-nums; }
 .six-input { font-size: 1.75rem; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; max-width: 12rem; }
-.tabbar button { position: relative; }
 .tab-count {
   position: absolute; top: 0.25rem; left: calc(50% + 0.5rem);
   min-width: 1.375rem; height: 1.375rem; padding: 0 0.3rem; border-radius: 999px;
@@ -200,11 +202,11 @@ details summary { cursor: pointer; min-height: var(--min-target); display: flex;
 .energy-glyph { grid-row: span 2; font-size: 1.5rem; text-align: center; }
 .energy-label { font-weight: 700; }
 .energy-line { color: var(--muted); font-size: 0.9375rem; }
-.segmented { flex-wrap: wrap; }
 .day { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 .day-row {
   display: grid; grid-template-columns: 2rem 1fr; gap: 0.5rem 0.75rem; align-items: start;
   padding: 0.75rem; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface);
+  cursor: pointer; position: relative; overflow: hidden; touch-action: pan-y;
 }
 .day-row.is-break { border-style: dashed; background: transparent; }
 .day-row.is-protected { border-width: 2px; border-color: var(--accent); }
@@ -218,7 +220,6 @@ details summary { cursor: pointer; min-height: var(--min-target); display: flex;
   text-align: start; cursor: pointer; min-height: 2rem; display: inline-flex; align-items: baseline; gap: 0.375rem;
 }
 .row-chevron { color: var(--muted); font-size: 0.875em; }
-.day-row { cursor: pointer; }
 .day-row.is-open { border-color: var(--accent); }
 .day-body > * + * { margin-top: 0.125rem; }
 .day-actions:empty { display: none; }
@@ -314,7 +315,7 @@ textarea { font: inherit; color: var(--fg); background: var(--surface); padding:
 
 .shape-badge {
   display: inline-flex; align-items: center; gap: 0.375rem; vertical-align: middle;
-  padding: 0.125rem 0.625rem 0.125rem 0.375rem; border-radius: 999px; font-weight: 800; white-space: nowrap;
+  padding: 0.125rem 0.625rem 0.125rem 0.375rem; border-radius: 1em; font-weight: 800; max-width: 100%;
 }
 .shape-line { margin: 0; line-height: 2; }
 .shape-now { border: 3px solid var(--accent); }
@@ -368,8 +369,6 @@ input[type='date'] { display: block; min-width: 0; max-width: 100%; -webkit-appe
 .button.quiet { padding-inline: 0.25rem; }
 /* Radio and checkbox lists: room between options that wrap onto several lines. */
 fieldset > .check + .check { margin-top: 0.5rem; }
-.check { align-items: flex-start; padding-block: 0.375rem; }
-.check input { margin-top: 0.125rem; flex: none; }
 fieldset > .select-all { margin-top: 0; }
 fieldset.stack > .select-all + .check { margin-top: 0.25rem; }
 
@@ -458,7 +457,6 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
 .findme-picked { margin: 0; font-size: 1rem; font-weight: 600; opacity: 0.9; }
 
 /* Swipe a day row on a touch screen: left shows the trash, right shows invite. The buttons in the row do the same. */
-.day-row { position: relative; overflow: hidden; touch-action: pan-y; }
 .day-row > :not(.swipe-action) { transform: translateX(var(--drag, 0px)); transition: transform 0.15s ease-out; }
 .day-row.dragging > :not(.swipe-action) { transition: none; }
 .swipe-action {

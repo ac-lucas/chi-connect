@@ -97,6 +97,23 @@ describe('a device home', () => {
     expect(statuses.filter((s) => s === 429).length).toBeGreaterThan(0);
   });
 
+  it('makes room in a full mailbox by dropping its oldest message', async () => {
+    await home.sync({ token, add: [id('a')] }, NOW);
+    for (let i = 0; i < LIMITS.messagesPerBox; i++) expect(home.send(id('a'), { ct: `junk${i}`, ttl: 3600 }, NOW + i).status).toBe(201);
+    expect(home.send(id('a'), { ct: 'real', ttl: 3600 }, NOW + 100).status).toBe(201);
+    const box = messagesOf(await home.sync({ token }, NOW + 200)).messages[id('a')]!;
+    expect(box).toHaveLength(LIMITS.messagesPerBox);
+    expect(box.map((m) => m.ct)).toContain('real');
+    expect(box.map((m) => m.ct)).not.toContain('junk0');
+  });
+
+  it('answers a send to a home that was never set up without writing anything', async () => {
+    const fresh = memorySql();
+    const empty = new HomeCore(fresh, await homeIdFor(id('n')));
+    expect(empty.send(id('a'), { ct: 'abc', ttl: 60 }, NOW).status).toBe(404);
+    expect(fresh.all("SELECT name FROM sqlite_master WHERE type = 'table'")).toEqual([]);
+  });
+
   it('rejects bad input', async () => {
     await home.sync({ token, add: [id('a')] }, NOW);
     for (const body of [{ ct: '<script>', ttl: 60 }, { ct: 'a'.repeat(LIMITS.ctChars + 1), ttl: 60 }, { ct: 'abc', ttl: 10 }, { ct: 'abc', ttl: 60.5 }]) {
@@ -139,6 +156,20 @@ describe('six-digit code shards', () => {
     let refused = 0;
     for (let i = 0; i < BUDGETS['code-miss'] + 100; i++) if (codes.redeem({ code: String(400000 + i) }, `g${i % 50}`, NOW).status === 429) refused++;
     expect(refused).toBeGreaterThan(0);
+  });
+
+  it('stops one client that keeps guessing, without stopping anyone else', () => {
+    let refused = 0;
+    for (let i = 0; i < BUDGETS['code-miss-client'] + 5; i++) if (codes.redeem({ code: String(300000 + i) }, 'guesser', NOW).status === 429) refused++;
+    expect(refused).toBe(5);
+    expect(codes.redeem({ code: '399999' }, 'someone-else', NOW).status).toBe(404);
+  });
+
+  it('still lets a first try through when the shard is flooded with wrong guesses', () => {
+    expect(codes.create({ code: '777777', ct: 'cmVhbA' }, 'owner', NOW).status).toBe(201);
+    for (let i = 0; i < BUDGETS['code-miss'] + 10; i++) codes.redeem({ code: String(700000 + i) }, `g${i}`, NOW);
+    expect(codes.redeem({ code: '700001' }, 'g5', NOW).status).toBe(429); // a recent guesser is stopped
+    expect(codes.redeem({ code: '777777' }, 'attendee', NOW).body).toEqual({ ct: 'cmVhbA' }); // a real person isn't
   });
 
   it('allows a whole venue behind one address to make and redeem codes', () => {

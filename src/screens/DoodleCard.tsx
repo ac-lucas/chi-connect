@@ -326,7 +326,7 @@ export function MeetupDoodleView({ invite, people, onClose }: { invite: Invite; 
   const titleSpoken = showMine ? items[0]!.label : theirs.length === 1 ? theirs[0]!.label : 'Their drawings';
   const holder = theirs.length > 1 ? 'They’re all' : 'They’re';
   const lead = showMine ? (
-    waiting ? 'No yeses yet. They saw this on the invite.' : 'They saw this on the invite.'
+    waiting ? 'No yeses yet. They saw this on the invite.' : invite.outgoing ? 'They saw this on the invite.' : 'They got this with your yes.'
   ) : (
     <>
       {holder} holding up yours

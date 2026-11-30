@@ -15,3 +15,6 @@ private/
 
 # local tool settings
 .claude/
+
+# Local secrets/vars for wrangler dev
+relay/.dev.vars

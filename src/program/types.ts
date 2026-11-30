@@ -1,5 +1,4 @@
-// The program: sessions people can add to their day. Comes from the program feed once wired in;
-// until then from the labeled sample program (src/program/sample.ts).
+// The program: sessions people can add to their day, from the program feed (src/program/feed.ts).
 
 export type SessionFormat = 'keynote' | 'papers' | 'panel' | 'workshop' | 'posters' | 'demos' | 'other';
 
