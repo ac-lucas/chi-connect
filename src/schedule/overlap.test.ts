@@ -1,7 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { randomId } from '../model/ids';
-import { resolveTag } from '../model/tags';
 import type { Connection } from '../model/types';
 import { SimulatedTransport } from '../relay/transport';
 import { getConnection, putConnection, putScheduleItem, resetDatabaseForTests } from '../storage/db';

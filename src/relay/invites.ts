@@ -1,4 +1,5 @@
 // The invite as it travels between two phones (inside an encrypted pair message). Untrusted on arrival.
+import { RANDOM_ID } from '../model/ids';
 import type { InviteKind, MeetingSpot } from '../model/types';
 import { cleanText } from '../model/text';
 import { cleanSpot } from '../schedule/spot';
@@ -6,7 +7,7 @@ import { decodeDoodle, encodeDoodle, isPromptKey } from '../schedule/doodle';
 
 export const LIMITS_INVITE = { place: 80, note: 140, title: 300 } as const;
 export const INVITE_KINDS: readonly InviteKind[] = ['meal', 'break-together', 'sit-together', 'walk-over', 'arrive-together', 'catch-up'];
-const ID = /^[A-Za-z0-9_-]{22}$/;
+const ID = RANDOM_ID;
 const SESSION_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const MAX_LENGTH_MS = 6 * 60 * 60 * 1000;
 const EARLIEST = Date.UTC(2024, 0, 1);

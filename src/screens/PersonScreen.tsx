@@ -1,20 +1,21 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { Connection, Tag } from '../model/types';
 import { NotesSection } from './NotesSection';
 import { approveRequest } from '../relay/protocol';
-import { RelayError, type Transport } from '../relay/transport';
-import { getSetting, listAllSchedule, removeConnection, updateConnection, getHome, getProfile } from '../storage/db';
+import { relayProblemText, type Transport } from '../relay/transport';
+import { getSetting, listAllSchedule, removeConnection, updateConnection, getHome, getProfile, rememberDeclined } from '../storage/db';
 import { toSharedProfile } from '../model/profile';
 import { personOpeners } from '../data/icebreakers';
 import { isCommunityKey } from '../data/tags';
 import { sharedTags } from '../model/tags';
 import type { Program } from '../program/types';
-import { dayLabel, timeRange } from '../program/program';
+import { dayLabel, timeRange, sessionById } from '../program/program';
 import { shareSessionsIfChanged } from '../schedule/overlap';
 import { announce } from '../ui/announce';
 import { useScreenHeading } from '../ui/useScreenHeading';
 import { ProfileCard } from './ProfileCard';
 import { keepingFocus } from '../ui/focus';
+import { ConfirmButton } from '../ui/ConfirmButton';
 import { useLive } from '../ui/useLive';
 import { SharedTopics } from './SharedTopics';
 
@@ -30,30 +31,29 @@ interface Props {
 
 export function PersonScreen({ connection: c, myTags, justConnected, relay, program, onBack, onRemoved }: Props) {
   const heading = useScreenHeading<HTMLHeadingElement>();
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const mySessionIds =
     useLive(async () => (await listAllSchedule()).filter((s) => s.type === 'session' && s.programSessionId).map((s) => s.programSessionId!), ['schedule']) ?? [];
   const theirIds = c.sharedSessionIds;
   const quiet = useLive(async () => !!(await getSetting('quietMode')), ['settings']) ?? false;
-  const both = program ? program.sessions.filter((s) => mySessionIds.includes(s.id) && theirIds.includes(s.id)) : [];
+  // Sessions you've both saved: walk the shorter lists, not the whole program.
+  const theirSet = new Set(theirIds);
+  const both = program ? [...new Set(mySessionIds)].filter((id) => theirSet.has(id)).flatMap((id) => sessionById(program, id) ?? []).sort((a, b) => a.start - b.start) : [];
 
   async function toggleSharing(on: boolean) {
     await updateConnection(c.id, { scheduleSharing: on }); // never write the screen's (possibly stale) copy back
     announce(on ? `${name} can now see which sessions you’ve saved.` : `Stopped sharing your sessions with ${name}.`);
     if (relay && !c.demo) void shareSessionsIfChanged(relay).catch(() => {});
   }
-  const confirmRef = useRef<HTMLButtonElement>(null);
   const name = c.profile.displayName;
 
-  useEffect(() => {
-    if (confirming) confirmRef.current?.focus();
-  }, [confirming]);
 
   async function remove() {
     try {
       await removeConnection(c.id);
+      // A resent copy of their request (the relay could replay it) stays gone.
+      if (c.theirNonce) await rememberDeclined(c.theirNonce);
     } catch {
       announce('That didn’t work. Try again in a moment.');
       return;
@@ -73,8 +73,7 @@ export function PersonScreen({ connection: c, myTags, justConnected, relay, prog
       await updateConnection(c.id, { state: done.state, connectedAt: done.connectedAt, myMailboxId: done.myMailboxId, sendCard: undefined });
       announce(`You’re connected with ${name}.`);
     } catch (e) {
-      const msg = e instanceof RelayError && e.problem === 'offline' ? 'You seem to be offline. Try again when you have a connection.' : 'That didn’t go through. Try again in a moment.';
-      setProblem(msg); // shown in a role=alert, which is read out: don't announce it twice
+      setProblem(relayProblemText(e)); // shown in a role=alert, which is read out: don't announce it twice
     } finally {
       setBusy(false);
     }
@@ -84,6 +83,8 @@ export function PersonScreen({ connection: c, myTags, justConnected, relay, prog
   async function dismiss(message: string) {
     try {
       await removeConnection(c.id);
+      // A resent copy of their request (the relay could replay it) stays gone.
+      if (c.theirNonce) await rememberDeclined(c.theirNonce);
     } catch {
       announce('That didn’t work. Try again in a moment.');
       return;
@@ -206,25 +207,7 @@ export function PersonScreen({ connection: c, myTags, justConnected, relay, prog
         <h3 id="remove-heading" class="visually-hidden">
           Remove
         </h3>
-        {confirming ? (
-          <div class="card stack" role="group" aria-labelledby="remove-q">
-            <p id="remove-q">
-              Remove {name}? Your notes about them go too. They won’t be told.
-            </p>
-            <div class="actions">
-              <button type="button" class="button danger" ref={confirmRef} onClick={remove}>
-                Remove
-              </button>
-              <button type="button" class="button secondary" onClick={() => void keepingFocus(() => setConfirming(false))}>
-                Keep
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" class="button quiet" onClick={() => setConfirming(true)}>
-            Remove {name}
-          </button>
-        )}
+        <ConfirmButton label={`Remove ${name}`} confirmLabel="Remove" keepLabel="Keep" card question={`Remove ${name}? Your notes about them go too. They won’t be told.`} onConfirm={remove} />
       </section>
       )}
     </section>

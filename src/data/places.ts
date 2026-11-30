@@ -24,10 +24,3 @@ export const PLACES: readonly Place[] = [
   { id: 'poster-hall-door', name: 'Exhibition hall, main door', type: 'meeting', stepFree: true },
 ];
 
-export const PLACE_TYPE_LABELS: Record<PlaceType, string> = {
-  food: 'Food',
-  coffee: 'Coffee',
-  quiet: 'Quiet',
-  outdoor: 'Outdoors',
-  meeting: 'Meeting point',
-};

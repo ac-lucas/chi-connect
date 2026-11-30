@@ -2,16 +2,23 @@ import type { ComponentChildren } from 'preact';
 import { createPortal } from 'preact/compat';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
-/**
- * The full-screen shell for anything you hold up to find someone (a shape, a doodle). Its children must include
- * an element with id "findme-word": the dialog's name.
- */
+/** A small outlined button in the card's colors (Show mine, Pause, Connect…). */
+export function HoldUpButton({ fg, onClick, children }: { fg: string; onClick: () => void; children: ComponentChildren }) {
+  return (
+    <button type="button" class="findme-small" style={{ color: fg, borderColor: fg }} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+/** The full-screen shell for anything you hold up to find someone: a drawing, its title and a short lead. */
 export function HoldUpDialog({
   bg,
   fg,
   lead,
   srHint,
-  context,
+  title,
+  titleSpoken,
   onClose,
   art,
   actions,
@@ -20,18 +27,21 @@ export function HoldUpDialog({
   bg: string;
   fg: string;
   /** Shown first, at the top, as big as the screen allows (the drawing). The words follow it. */
-  art?: ComponentChildren;
+  art: ComponentChildren;
+  /** The big words under the drawing; also the dialog's name. */
+  title: ComponentChildren;
+  /** What a screen reader says instead of `title`, when the two differ. */
+  titleSpoken?: string;
   /** Small buttons shown in one row with Done. */
   actions?: ComponentChildren;
   lead: ComponentChildren;
   /** Read out to screen reader users only, after the lead (for example "You don't need to look: Mina will find you."). */
   srHint?: string;
-  context?: string;
   onClose: () => void;
-  children: ComponentChildren;
+  /** Anything shown under the title. */
+  children?: ComponentChildren;
 }) {
   const done = useRef<HTMLButtonElement>(null);
-  const close = useRef<HTMLButtonElement>(null);
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
 
   useEffect(() => {
@@ -99,12 +109,22 @@ export function HoldUpDialog({
 
   // Rendered straight into <body>, outside #app, so making the app inert doesn't make the card inert too.
   return createPortal(
-    <div class={`findme${art ? ' art-first' : ''}`} role="dialog" aria-modal="true" aria-labelledby="findme-word" aria-describedby="findme-lead" style={{ background: bg, color: fg, '--findme-fg': fg }}>
-      <button type="button" ref={close} class="findme-close" aria-label="Close" style={{ color: fg, borderColor: fg }} onClick={onClose}>
+    <div class="findme art-first" role="dialog" aria-modal="true" aria-labelledby="findme-word" aria-describedby="findme-lead" style={{ background: bg, color: fg, '--findme-fg': fg }}>
+      <button type="button" class="findme-close" aria-label="Close" style={{ color: fg, borderColor: fg }} onClick={onClose}>
         <span aria-hidden="true">✕</span>
       </button>
       {art}
-      {art && children}
+      <h2 id="findme-word" class="findme-word doodle-title">
+        {titleSpoken ? (
+          <>
+            <span aria-hidden="true">{title}</span>
+            <span class="visually-hidden">{titleSpoken}</span>
+          </>
+        ) : (
+          title
+        )}
+      </h2>
+      {children}
       <p id="findme-lead" class="findme-lead">
         {lead}
         {/* Screen reader users often keep the display off (VoiceOver calls it Screen Curtain; other readers: verify).
@@ -113,8 +133,6 @@ export function HoldUpDialog({
           {srHint ? ` ${srHint}` : ''} If your screen is turned off, turn it on so others can see this.
         </span>
       </p>
-      {context && <p class="findme-context">{context}</p>}
-      {!art && children}
       <div class="findme-actions">
         {actions}
         <button type="button" ref={done} class="findme-done" style={{ color: bg, background: fg }} onClick={onClose}>

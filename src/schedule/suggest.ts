@@ -1,7 +1,7 @@
 // Tier-2 suggestions, all pure: wildcard sessions (F15), clashes for Catch up later (F23), talk about the talk
 // (F24) and session-aware nudges (F16). Nothing here stores, sends or decides on its own; the UI shows at most
 // one card of each kind and every card can be dismissed.
-import { KNOWN_TAGS } from '../data/tags';
+import { knownTagById } from '../model/tags';
 import type { ScheduleItem } from '../model/types';
 import type { Program, ProgramSession } from '../program/types';
 import type { Busy } from './breaks';
@@ -25,16 +25,16 @@ export function freeGaps(busy: Busy[], from: number, minMinutes = 30): Gap[] {
   return gaps;
 }
 
-const labelOf = (id: string) => KNOWN_TAGS.find((t) => t.id === id)?.label ?? id;
+const labelOf = (id: string) => knownTagById(id)?.label ?? id;
+
+/** Things on the program that aren't sessions you can just walk into. */
+const NOT_A_DETOUR = /invitation only|invite only|by invitation|lunch|breakfast|dinner|reception|registration|coffee break|committee|meeting|closed/i;
 
 /**
  * A wildcard (F15): a session that fits a free gap, near your interests but outside your usual topics.
  * "Near" = its topics often appear alongside yours in this program. Sessions on your own topics, or ones
  * you saved or skipped, are left out. Returns the best one, or null.
  */
-/** Things on the program that aren't sessions you can just walk into. */
-const NOT_A_DETOUR = /invitation only|invite only|by invitation|lunch|breakfast|dinner|reception|registration|coffee break|committee|meeting|closed/i;
-
 export function pickWildcard(
   p: Program,
   gaps: Gap[],

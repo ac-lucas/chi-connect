@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Program } from '../program/types';
-import { nextDay, programDays, startOfDay } from '../program/program';
+import { onDay, programDays, startOfDay } from '../program/program';
 import { busyFrom, planDay } from '../schedule/breaks';
-import { energyForDay, startingEnergy } from '../schedule/energy';
+import { levelForDay } from '../schedule/energy';
 import { buildRecap, recapText, type Recap } from '../schedule/recap';
 import { getSetting, listAllNotes, listAllSchedule, listCatchUp, listConnections, listFollowUps, listInvites, putFollowUp } from '../storage/db';
 import type { Connection, FollowUp } from '../model/types';
@@ -22,16 +22,16 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
     void (async () => {
       const items = await listAllSchedule();
       const skipped = new Set((await getSetting('skippedBreaks')) ?? []);
-      const legacy = await getSetting('energy');
       const energyDays = await getSetting('energyDays');
       // Breathers that have already happened, across the days you planned.
       const days = [...new Set(items.filter((i) => i.type === 'session').map((i) => startOfDay(i.start)))];
       const invites = await listInvites();
       const mealInvites = new Set(invites.filter((i) => i.kind === 'meal').map((i) => i.id));
       let breathers = 0;
+      const pDays = programDays(program);
       for (const d of days) {
-        const busy = busyFrom(items.filter((i) => i.start >= d && i.start < nextDay(d)), mealInvites);
-        breathers += planDay(busy, d, energyForDay(energyDays, legacy, d, startingEnergy(Math.max(0, programDays(program).indexOf(d)))).level, undefined, skipped).breaks.filter((b) => b.end < Date.now()).length;
+        const busy = busyFrom(onDay(items, d), mealInvites);
+        breathers += planDay(busy, d, levelForDay(energyDays, d, pDays).level, undefined, skipped).breaks.filter((b) => b.end < Date.now()).length;
       }
       setRecap(buildRecap(program, items, invites, await listConnections(), await listCatchUp(), breathers));
     })();

@@ -1,5 +1,5 @@
 // One row of the day plan with its actions. Changes are written to storage; the screen reloads by itself.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { Connection, Invite, ScheduleItem } from '../../model/types';
 import { clockTime as clock, dayKey, timeRange, timeRangeSpoken } from '../../program/program';
 import type { PlannedBreak } from '../../schedule/breaks';
@@ -9,8 +9,9 @@ import type { Transport } from '../../relay/transport';
 import { deleteScheduleItem, skipBreak } from '../../storage/db';
 import { announce } from '../../ui/announce';
 import { keepingFocus } from '../../ui/focus';
+import { ConfirmButton } from '../../ui/ConfirmButton';
 import { DoodleBadge, myDoodleOf } from '../DoodleCard';
-import { isOnMeetup, meetupContext, meetupOf, PROTECT_LABELS, rowClass, rowEnd, rowGlyph, rowKey, rowKindLabel, rowStart, rowTitle, type InviteRow, type Row } from './rows';
+import { isOnMeetup, meetupOf, PROTECT_LABELS, rowClass, rowEnd, rowGlyph, rowKey, rowKindLabel, rowStart, rowTitle, type InviteRow, type Row } from './rows';
 
 interface Props {
   r: Row;
@@ -22,7 +23,7 @@ interface Props {
   onInviteFromBreak: (b: PlannedBreak) => void;
   /** Invite more people to the meetup merged into a session (your own), or start one (theirs). */
   onInviteMore: (session: ScheduleItem, invite: Invite) => void;
-  onShowShape: (invite: Invite, context: string) => void;
+  onShowShape: (invite: Invite) => void;
   /** Hold up the open-to-meet drawing for a session or a lunch (`key` is what everyone there shares). */
   onOpenToMeet: (key: string, title: string) => void;
   /** Invite more people to a meetup you sent (a lunch, a break, sitting together). */
@@ -280,57 +281,22 @@ export function DayRow(props: Props) {
 
 /** The full-screen doodle card opens for a meetup you're in, and for one you sent before anyone says yes (it waits). */
 const canHoldUp = (r: InviteRow) => isOnMeetup(r) || (!!r.invite?.outgoing && r.invite.status !== 'canceled');
-const holdUpLabel = (inv: Invite) => (inv.outgoing && inv.acceptedIds.length === 0 ? 'Your doodle' : 'Hold up their drawing');
+const holdUpLabel = (inv: Invite) => (inv.outgoing && inv.acceptedIds.length === 0 ? 'Your drawing' : 'Hold up their drawing');
 
 /** Hold up their drawing, and Leave (or Call off, which asks first: it tells everyone and can't be undone). */
 function MeetupActions({ r, relay, onShowShape, open }: { r: InviteRow; relay: Transport | null; onShowShape: Props['onShowShape']; open: boolean }) {
-  const [confirming, setConfirming] = useState(false);
-  const confirmBtn = useRef<HTMLButtonElement>(null);
-  const callOffBtn = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (confirming) confirmBtn.current?.focus();
-  }, [confirming]);
   const outgoing = !!r.invite?.outgoing;
   return (
     <>
-      {canHoldUp(r) && (
-        <button
-          type="button"
-          class="button quiet"
-          data-shape-for={r.invite!.id}
-          aria-label={`${holdUpLabel(r.invite!)} for ${r.item.title}`}
-          onClick={() => onShowShape(r.invite!, meetupContext(r.item, r.invite!))}
-        >
-          {holdUpLabel(r.invite!)}
-        </button>
-      )}
-      {!open ? null : outgoing && confirming ? (
-        <span role="group" aria-label={`Call off ${r.item.title}?`} class="inline-confirm">
-          <span>Call it off? Everyone invited is told.</span>{' '}
-          <button type="button" class="button danger" ref={confirmBtn} onClick={() => void keepingFocus(() => leaveOrCancel(r, relay))}>
-            Call off
-          </button>
-          <button
-            type="button"
-            class="button quiet"
-            onClick={() => {
-              setConfirming(false);
-              setTimeout(() => callOffBtn.current?.focus(), 0);
-            }}
-          >
-            Keep it
-          </button>
-        </span>
-      ) : (
-        <button
-          type="button"
-          class="button quiet"
-          ref={callOffBtn}
-          aria-label={`${outgoing ? 'Call off' : 'Leave'} ${r.item.title}`}
-          onClick={() => (outgoing ? setConfirming(true) : void keepingFocus(() => leaveOrCancel(r, relay)))}
-        >
-          {outgoing ? 'Call off' : 'Leave'}
-        </button>
+      {canHoldUp(r) && <HoldUpRowButton inv={r.invite!} title={r.item.title} onShowShape={onShowShape} />}
+      {open && (
+        <ConfirmButton
+          label={outgoing ? 'Call off' : 'Leave'}
+          ariaLabel={`${outgoing ? 'Call off' : 'Leave'} ${r.item.title}`}
+          ask={outgoing}
+          question="Call it off? Everyone invited is told."
+          onConfirm={() => leaveOrCancel(r, relay)}
+        />
       )}
     </>
   );
@@ -340,74 +306,30 @@ function MeetupActions({ r, relay, onShowShape, open }: { r: InviteRow; relay: T
  * A session with sitting together merged in: one block, so one Remove. It takes the meetup with it (calling it off
  * tells the people you invited; leaving one you were invited to tells no one), after a check.
  */
-function MergedActions({
-  session,
-  meetup,
-  relay,
-  onShowShape,
-  open,
-}: {
-  open: boolean;
-  session: ScheduleItem;
-  meetup: InviteRow;
-  relay: Transport | null;
-  onShowShape: Props['onShowShape'];
-}) {
-  const [confirming, setConfirming] = useState(false);
-  const confirmBtn = useRef<HTMLButtonElement>(null);
-  const removeBtn = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (confirming) confirmBtn.current?.focus();
-  }, [confirming]);
+function MergedActions({ session, meetup, relay, onShowShape, open }: { open: boolean; session: ScheduleItem; meetup: InviteRow; relay: Transport | null; onShowShape: Props['onShowShape'] }) {
   const inv = meetup.invite;
-  const outgoing = !!inv?.outgoing;
   return (
     <>
-      {canHoldUp(meetup) && (
-        <button
-          type="button"
-          class="button quiet"
-          data-shape-for={inv!.id}
-          aria-label={`${holdUpLabel(inv!)} for ${session.title}`}
-          onClick={() => onShowShape(inv!, meetupContext(meetup.item, inv!))}
-        >
-          {holdUpLabel(inv!)}
-        </button>
-      )}
-      {!open ? null : confirming ? (
-        <span role="group" aria-label={`Remove ${session.title}?`} class="inline-confirm">
-          <span>
-            Remove this session? {outgoing ? 'Sitting together is called off, and everyone you invited is told.' : 'You’ll leave sitting together too. Nobody is told.'}
-          </span>{' '}
-          <button
-            type="button"
-            class="button danger"
-            ref={confirmBtn}
-            onClick={() =>
-              void keepingFocus(async () => {
-                await leaveOrCancel(meetup, relay);
-                await removeItem(session);
-              })
-            }
-          >
-            Remove
-          </button>
-          <button
-            type="button"
-            class="button quiet"
-            onClick={() => {
-              setConfirming(false);
-              setTimeout(() => removeBtn.current?.focus(), 0);
-            }}
-          >
-            Keep it
-          </button>
-        </span>
-      ) : (
-        <button type="button" class="button quiet" ref={removeBtn} aria-label={`Remove ${session.title}`} onClick={() => setConfirming(true)}>
-          Remove
-        </button>
+      {canHoldUp(meetup) && <HoldUpRowButton inv={inv!} title={session.title} onShowShape={onShowShape} />}
+      {open && (
+        <ConfirmButton
+          label="Remove"
+          ariaLabel={`Remove ${session.title}`}
+          question={`Remove this session? ${inv?.outgoing ? 'Sitting together is called off, and everyone you invited is told.' : 'You’ll leave sitting together too. Nobody is told.'}`}
+          onConfirm={async () => {
+            await leaveOrCancel(meetup, relay);
+            await removeItem(session);
+          }}
+        />
       )}
     </>
+  );
+}
+
+function HoldUpRowButton({ inv, title, onShowShape }: { inv: Invite; title: string; onShowShape: Props['onShowShape'] }) {
+  return (
+    <button type="button" class="button quiet" data-shape-for={inv.id} aria-label={`${holdUpLabel(inv)} for ${title}`} onClick={() => onShowShape(inv)}>
+      {holdUpLabel(inv)}
+    </button>
   );
 }

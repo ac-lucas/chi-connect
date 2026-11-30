@@ -76,7 +76,12 @@ export function ShareCodeScreen({ profile, relay, onDone }: Props) {
 
   useEffect(() => {
     if (!six) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    // Ticks only while the code is live: once it has run out there's nothing left to count down.
+    const t = setInterval(() => {
+      const at = Date.now();
+      setNow(at);
+      if (at >= six.expiresAt) clearInterval(t);
+    }, 1000);
     return () => clearInterval(t);
   }, [six]);
 

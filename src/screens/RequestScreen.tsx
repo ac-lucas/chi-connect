@@ -4,7 +4,7 @@ import type { ConnectPayload } from '../connect/payload';
 import { toSharedProfile } from '../model/profile';
 import type { Profile } from '../model/types';
 import { sendRequest } from '../relay/protocol';
-import { RelayError, type Transport } from '../relay/transport';
+import { relayProblemText, type Transport } from '../relay/transport';
 import { getHome, listConnections, putConnection } from '../storage/db';
 import { announce } from '../ui/announce';
 import { useScreenHeading } from '../ui/useScreenHeading';
@@ -43,9 +43,7 @@ export function RequestScreen({ profile, theirs, relay, onSent, onCancel }: Prop
       announce(`Request sent to ${name}.`);
       onSent(c.id);
     } catch (e) {
-      const offline = e instanceof RelayError && e.problem === 'offline';
-      const msg = offline ? 'You seem to be offline. Try again when you have a connection.' : 'That didn’t go through. Try again in a moment.';
-      setProblem(msg); // shown in a role=alert, which is read out: don't announce it twice
+      setProblem(relayProblemText(e)); // shown in a role=alert, which is read out: don't announce it twice
       setSending(false);
       inFlight.current = false;
     }

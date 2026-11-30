@@ -1,26 +1,27 @@
 // On-device storage (IndexedDB via idb). Nothing in here is sent anywhere.
 import { deleteDB, openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
 import { importPrivateJwk } from '../connect/pairing';
+import { newHome, type Home } from '../relay/address';
 import { ALL_STORES, changed } from './changes';
 // Bundled, not loaded on demand: a separately loaded file can go missing right after an update.
 import { DEMO_CONNECTIONS, DEMO_NOTES } from '../data/demo';
-import type { CatchUpItem, Connection, EnergySetting, FollowUp, Intro, Invite, Note, Profile, ScheduleItem } from '../model/types';
+import type { CatchUpItem, Connection, FollowUp, Intro, Invite, Note, Profile, ScheduleItem } from '../model/types';
 
 /** Typed key/value settings. Add new keys here. */
 export interface Settings {
-  /** Older single "today's energy" setting; still read for today. New picks go in energyDays. */
-  energy: EnergySetting;
   /** Energy picked per day, by day key (YYYY-MM-DD). */
   energyDays: import('../schedule/energy').EnergyDays;
   persistRequested: boolean;
   demoSeeded: boolean;
   demoScheduleSeeded: boolean;
   /** This device's home on the relay (its secret token stays here). */
-  relayHome: import('../relay/address').Home;
+  relayHome: Home;
   /** Relay message IDs handled last sync, acked on the next one. */
   relayAcks: string[];
   /** One-way connect codes we've shown recently. */
   intros: Intro[];
+  /** Requests turned down (or people removed) recently, by their code's nonce, so a resent copy stays gone. */
+  declinedRequests: { nonce: string; until: number }[];
   /** Day 1 of the sample program (local midnight), fixed the first time the app is opened. */
   sampleAnchor: number;
   /** Auto-break suggestions the person skipped (keys from planDay). */
@@ -35,10 +36,9 @@ export interface Settings {
   quietMode: boolean;
   /** F18: nudges snoozed until this time. */
   snoozeUntil: number;
-  /** Suggestion cards dismissed, by key (wildcard:<day>, talk:<session>, nudge:<session>). Kept short. */
+  /** Small flags by key, kept short: dismissed cards (wildcard:<day>, talk:<session>, nudge:<session>, clash:<ids>),
+   * hidden hold-up prompts (shapeprompt:<invite>) and nudges already shown (seen:<key>, for the daily cap). */
   dismissed: string[];
-  /** Nudges shown per day, for the daily cap: { day key: count }. */
-  nudgeCounts: Record<string, number>;
   /** Doodle prompts this person has drawn, oldest first, so new invites prefer ones they haven't. */
   usedPrompts: string[];
   /** The first-run lunch invite from a demo person has been sent (once per phone). */
@@ -186,6 +186,10 @@ export async function setSetting<K extends keyof Settings>(key: K, value: Settin
   await (await db()).put('settings', value, key);
   changed('settings');
 }
+/** For bookkeeping no screen shows (when the feed was last checked): written without making open screens reload. */
+export async function setSettingQuietly<K extends 'feedCheckedAt'>(key: K, value: Settings[K]): Promise<void> {
+  await (await db()).put('settings', value, key);
+}
 
 // Connections
 export async function listConnections(): Promise<Connection[]> {
@@ -292,10 +296,9 @@ export async function deleteScheduleItem(id: string): Promise<void> {
 
 // The device's relay home
 /** This device's home on the relay, made the first time it's needed. */
-export async function getHome(): Promise<import('../relay/address').Home> {
+export async function getHome(): Promise<Home> {
   const held = await getSetting('relayHome');
   if (held) return held;
-  const { newHome } = await import('../relay/address');
   const home = await newHome();
   await updateSetting('relayHome', (current) => current ?? home); // two tabs at once: the first one wins
   return (await getSetting('relayHome'))!;
@@ -347,11 +350,39 @@ export async function getIntros(): Promise<Intro[]> {
  * be held as a CryptoKey or, on browsers that can't store one, as JWK. One transaction, so a code being made at
  * the same moment can't be lost.
  */
-export async function pruneIntros(keepUntil: (i: Intro) => number, now = Date.now()): Promise<void> {
+export async function pruneIntros(keepUntil: (i: Intro) => number, now = Date.now(), shareUntil?: (expiresAt: number) => number): Promise<void> {
   await updateSetting('intros', (saved = []) => {
-    const kept = saved.filter((i) => !!i.publicKey && (!!i.privateKey || !!i.privateJwk) && keepUntil(i) > now);
-    return kept.length === saved.length ? saved : kept; // nothing expired: no write
+    let changedAny = false;
+    const kept = saved
+      .filter((i) => !!i.publicKey && (!!i.privateKey || !!i.privateJwk) && keepUntil(i) > now)
+      .map((i) => {
+        // A six-digit code's secret goes once no late request with that code can arrive.
+        const shares = shareUntil && i.codeShares?.filter((sh) => shareUntil(sh.expiresAt) > now);
+        if (!shares || shares.length === i.codeShares!.length) return i;
+        changedAny = true;
+        return { ...i, codeShares: shares.length ? shares : undefined };
+      });
+    return kept.length === saved.length && !changedAny ? saved : kept; // nothing expired: no write
   });
+}
+
+/** Drop one six-digit code's secret once a request made with it has arrived: it's single use. */
+export async function dropCodeShare(nonce: string, sid: string): Promise<void> {
+  await updateSetting('intros', (saved = []) =>
+    saved.map((i) => (i.nonce === nonce && i.codeShares?.some((sh) => sh.sid === sid) ? { ...i, codeShares: i.codeShares.filter((sh) => sh.sid !== sid) } : i)),
+  );
+}
+
+/** How long a turned-down request is remembered: longer than any code it came from can still deliver. */
+const DECLINED_KEEP_MS = 4 * 24 * 60 * 60 * 1000;
+
+/** Remember a request that was turned down (or a person removed), so a resent copy of it doesn't come back. */
+export async function rememberDeclined(nonce: string, now = Date.now()): Promise<void> {
+  await updateSetting('declinedRequests', (saved = []) => [...saved.filter((d) => d.until > now && d.nonce !== nonce), { nonce, until: now + DECLINED_KEEP_MS }].slice(-200));
+}
+
+export async function declinedNonces(now = Date.now()): Promise<string[]> {
+  return ((await getSetting('declinedRequests')) ?? []).filter((d) => d.until > now).map((d) => d.nonce);
 }
 
 export async function saveIntros(intros: Intro[]): Promise<void> {

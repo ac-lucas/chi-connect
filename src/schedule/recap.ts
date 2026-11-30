@@ -1,6 +1,7 @@
 // Recap (F26): a look back at your own week, made on this phone from your own data only.
 // No rankings, no comparisons with anyone else, nothing about what you skipped.
-import { KNOWN_TAGS } from '../data/tags';
+import { knownTagById } from '../model/tags';
+import { sessionById } from '../program/program';
 import type { CatchUpItem, Connection, Invite, ScheduleItem } from '../model/types';
 import type { Program } from '../program/types';
 
@@ -28,13 +29,13 @@ export function buildRecap(
   const sessions = items.filter((i) => i.type === 'session');
   const topicCounts = new Map<string, number>();
   for (const s of sessions) {
-    const ps = p.sessions.find((x) => x.id === s.programSessionId);
+    const ps = sessionById(p, s.programSessionId);
     for (const t of ps?.topics ?? []) topicCounts.set(t, (topicCounts.get(t) ?? 0) + 1);
   }
   const topics = [...topicCounts]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
-    .map(([id, count]) => ({ label: KNOWN_TAGS.find((t) => t.id === id)?.label ?? id, count }));
+    .map(([id, count]) => ({ label: knownTagById(id)?.label ?? id, count }));
   const meetups = invites.filter((i) => (i.outgoing ? i.acceptedIds.length > 0 && i.status !== 'canceled' : i.status === 'accepted')).length;
   return {
     days: new Set(sessions.map((s) => new Date(s.start).toDateString())).size,

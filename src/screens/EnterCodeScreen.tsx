@@ -6,7 +6,7 @@ import { redeemSixDigitCode, sendCodeRequest } from '../relay/protocol';
 import { getHome, getIntros, putConnection } from '../storage/db';
 import { toSharedProfile } from '../model/profile';
 import type { Profile } from '../model/types';
-import { RelayError, type Transport } from '../relay/transport';
+import { RelayError, relayProblemText, type Transport } from '../relay/transport';
 import { announce } from '../ui/announce';
 import { useScreenHeading } from '../ui/useScreenHeading';
 
@@ -72,11 +72,7 @@ export function EnterCodeScreen({ relay, profile, onFound, onSent, onCancel }: P
       setProblem(msg); // shown in a role=alert, which is read out: don't announce it twice
     } catch (err) {
       const msg =
-        err instanceof RelayError && err.problem === 'offline'
-          ? 'You seem to be offline. Try again when you have a connection.'
-          : err instanceof RelayError && err.problem === 'slow-down'
-            ? 'Too many tries. Wait a few minutes, then try again.'
-            : 'Something went wrong. Try again in a moment.';
+        err instanceof RelayError && err.problem === 'slow-down' ? 'Too many tries. Wait a few minutes, then try again.' : relayProblemText(err);
       setProblem(msg); // shown in a role=alert, which is read out: don't announce it twice
     } finally {
       setBusy(false);

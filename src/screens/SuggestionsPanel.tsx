@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useMemo } from 'preact/hooks';
 import { pickLine, talkOpeners } from '../data/icebreakers';
 import { knownTagById } from '../model/tags';
 import { randomId } from '../model/ids';
 import type { Connection, EnergyLevel, ScheduleItem } from '../model/types';
-import { atMinutes, dayKey, nextDay, timeRange, timeRangeSpoken, clockTime } from '../program/program';
+import { atMinutes, dayKey, nextDay, onDay, sessionById, timeRange, timeRangeSpoken, clockTime } from '../program/program';
 import type { Program } from '../program/types';
-import type { Busy, PlannedBreak } from '../schedule/breaks';
+import { busyFrom, type Busy, type PlannedBreak } from '../schedule/breaks';
 import { alsoGoing, namesList } from '../schedule/overlap';
 import { findClashes, freeGaps, inSomething, pickWildcard, recentlyEnded, topicLine } from '../schedule/suggest';
 import { deleteScheduleItem, dismiss, getSetting, putCatchUp, putScheduleItem, setSetting } from '../storage/db';
@@ -47,7 +47,7 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
   const { dismissed, quiet, snoozeUntil } = settings ?? { dismissed: [] as string[], quiet: false, snoozeUntil: 0 };
 
   const saved = items.filter((i) => i.type === 'session');
-  const daySaved = saved.filter((i) => i.start >= day && i.start < nextDay(day));
+  const daySaved = onDay(saved, day);
   const quietNow = quiet || snoozeUntil > now || (isToday && inSomething(items, now));
   const seenToday = dismissed.filter((k) => k.startsWith(`seen:${dayKey(now)}:`)).length;
 
@@ -59,7 +59,7 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
   // F23: a clash between two saved sessions. Keep one; the other goes to Catch up later with its papers.
   const clash = findClashes(daySaved).find(([a, b]) => !dismissed.includes(`clash:${a.id}:${b.id}`));
   async function keep(keepIt: ScheduleItem, other: ScheduleItem) {
-    const s = program.sessions.find((x) => x.id === other.programSessionId);
+    const s = sessionById(program, other.programSessionId);
     await putCatchUp({ programSessionId: other.programSessionId ?? other.id, title: other.title, start: other.start, papers: s?.papers, reason: 'clash', addedAt: Date.now() });
     await deleteScheduleItem(other.id);
     announce(`Kept ${keepIt.title}. ${other.title} is in Catch up later${s?.papers?.length ? ', with its papers' : ''}.`);
@@ -67,7 +67,7 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
 
   // F24 / F16: a session just ended.
   const ended = isToday ? recentlyEnded(saved, now) : null;
-  const endedSession = ended && program.sessions.find((s) => s.id === ended.programSessionId);
+  const endedSession = ended && sessionById(program, ended.programSessionId);
   const going = ended ? alsoGoing(ended.programSessionId, connections) : [];
   const topic = endedSession?.topics[0] ? (knownTagById(endedSession.topics[0])?.label ?? null) : null;
   const talkKey = ended ? `talk:${ended.id}` : '';
@@ -87,19 +87,21 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
   const wildTaken = daySaved.filter((s) => s.fromWildcard).length;
   const wildCap = level === 'charged' ? 2 : level === 'up-for-it' ? 1 : 0;
   const wildMinGap = level === 'charged' ? 30 : 60;
-  let wildcard: ReturnType<typeof pickWildcard> = null;
-  let lastEnd = 0;
-  // Snooze and "not during a session" apply here too (NUD-2), not just quiet mode.
-  if (nextDay(day) > now && wildTaken < wildCap && !quietNow && !dismissed.includes(wildKey)) {
-    const busy: Busy[] = items
-      .filter((i) => i.start >= day && i.start < nextDay(day) && i.type !== 'catch-up')
-      .map((i) => ({ id: i.id, start: i.start, end: i.end, kind: i.type === 'session' ? 'session' : i.type === 'protected' ? 'protected' : 'meetup' }));
+  // The pick scans the whole program, so it's worked out again only when its inputs change (not on every clock tick
+  // or row tap): `now` counts by the minute, and topics by their text (the list is rebuilt on every render upstream).
+  const minute = Math.floor(now / MIN);
+  const topicsKey = myTopics.join('\n');
+  const wildOn = nextDay(day) > now && wildTaken < wildCap && !quietNow && !dismissed.includes(wildKey);
+  const { wildcard, lastEnd } = useMemo(() => {
+    if (!wildOn) return { wildcard: null, lastEnd: 0 };
+    // Snooze and "not during a session" apply here too (NUD-2), not just quiet mode.
+    const busy: Busy[] = busyFrom(onDay(items, day), new Set());
     for (const b of breaks) if (b.kind === 'meal') busy.push({ id: b.key, start: b.start, end: b.end, kind: 'meetup' });
-    const from = Math.max(now, atMinutes(day, 8 * 60));
-    lastEnd = Math.max(atMinutes(day, 18 * 60), ...busy.map((b) => b.end));
-    const gaps = freeGaps([...busy, { id: 'end', start: lastEnd, end: lastEnd + MIN, kind: 'session' }], from, wildMinGap);
-    wildcard = pickWildcard(program, gaps, myTopics, new Set(saved.map((s) => s.programSessionId ?? '')));
-  }
+    const from = Math.max(minute * MIN, atMinutes(day, 8 * 60));
+    const end = Math.max(atMinutes(day, 18 * 60), ...busy.map((b) => b.end));
+    const gaps = freeGaps([...busy, { id: 'end', start: end, end: end + MIN, kind: 'session' }], from, wildMinGap);
+    return { wildcard: pickWildcard(program, gaps, myTopics, new Set(saved.map((x) => x.programSessionId ?? ''))), lastEnd: end };
+  }, [wildOn, program, items, breaks, day, minute, topicsKey, wildMinGap]);
   const wildGoing = wildcard ? alsoGoing(wildcard.session.id, connections) : [];
 
   async function addWildcard() {
@@ -133,7 +135,7 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
         <div data-row class="card stack heads-up">
           <p>
             <strong>Two at once.</strong> Keep one, and the other goes to Catch up later
-            {program.sessions.find((s) => s.id === clash[1].programSessionId)?.papers?.length ? ' with its papers' : ''}.
+            {sessionById(program, clash[1].programSessionId)?.papers?.length ? ' with its papers' : ''}.
           </p>
           {/* Full titles, each with its own Keep button: titles are long, so they never go inside a button. */}
           <ul class="clash-options">

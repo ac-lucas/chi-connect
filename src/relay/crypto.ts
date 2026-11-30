@@ -2,8 +2,8 @@
 // the relay only ever sees the output. Scheme:
 //  - AES-GCM-256, random 96-bit IV per message, the mailbox ID as additional data (binds a message to its mailbox).
 //  - Keys from HKDF-SHA-256 over a secret only the two people hold, with the purpose and mailbox in `info`.
-//  - Six-digit codes: PBKDF2 from the code. Only 20 bits, so this keeps the payload from casual view on the relay,
-//    not from someone who runs the relay. A password-authenticated key exchange would fix that later.
+//  - Six-digit codes: the slot behind a code is sealed with PBKDF2 from the code, which only keeps it from casual
+//    view (the relay is told the code to look it up). The request sent back is protected by CPace (cpace.ts).
 
 import { fromBase64Url, toBase64Url } from '../connect/base64url';
 

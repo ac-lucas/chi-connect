@@ -35,7 +35,21 @@ window.addEventListener('load', () => {
   }, 10_000);
 });
 
-render(
+// Never run inside another site's frame: a framing page could trick someone into tapping Yes or Approve. (A CSP
+// set by a meta tag can't say frame-ancestors, and GitHub Pages can't send headers, so this is checked here.)
+let framed = true;
+try {
+  framed = window.top !== window.self;
+} catch {
+  // A cross-origin parent can't even be compared: that's framed.
+}
+const root = document.getElementById('app')!;
+if (framed) {
+  const p = document.createElement('p');
+  p.style.padding = '1.5rem';
+  p.textContent = 'Drawbridge only works when opened directly, not inside another page.';
+  root.replaceChildren(p);
+} else render(
   <ErrorBoundary>
     <App />
   </ErrorBoundary>,

@@ -1,10 +1,10 @@
 // Relay sync: requests, replies, invites and shared session lists from the people you're connected with.
 import { useEffect } from 'preact/hooks';
-import { INTRO_KEEP_MS, syncOnce } from '../relay/protocol';
+import { CODE_GRACE_MS, INTRO_KEEP_MS, syncOnce } from '../relay/protocol';
 import type { Transport } from '../relay/transport';
-import { handleInviteMessage, holdsInvites } from '../schedule/invites';
+import { handleInviteMessage, holdsInvites, pendingIncoming } from '../schedule/invites';
 import { handleSessionsMessage, shareSessionsIfChanged } from '../schedule/overlap';
-import { getHome, getIntros, getSetting, listAllSchedule, listConnections, listInvites, pruneIntros, putConnection, setSetting, updateConnection } from '../storage/db';
+import { declinedNonces, dropCodeShare, getHome, getIntros, getSetting, listAllSchedule, listConnections, listInvites, pruneIntros, putConnection, setSetting, updateConnection } from '../storage/db';
 import { announce } from '../ui/announce';
 
 /** Sync while something is expected (a reply, a request to a live code, an upcoming meetup)... */
@@ -42,13 +42,15 @@ export function useRelaySync(relay: Transport | null, enabled: boolean): void {
       try {
         const newInvites: string[] = [];
         // Expired one-way codes (and their private keys) go once no late request can still arrive.
-        await pruneIntros((i) => i.expiresAt + INTRO_KEEP_MS);
+        await pruneIntros((i) => i.expiresAt + INTRO_KEEP_MS, Date.now(), (expiresAt) => expiresAt + CODE_GRACE_MS);
         let lastAcks: string[] = [];
         const r = await syncOnce(relay, await getHome(), {
           intros: getIntros,
           connections: listConnections,
           put: putConnection,
           patch: updateConnection,
+          declined: () => declinedNonces(),
+          usedCodeShare: dropCodeShare,
           acks: async () => (lastAcks = (await getSetting('relayAcks')) ?? []),
           // Only written when there's something to change: every settings write makes open screens reload.
           setAcks: async (ids) => {
@@ -60,6 +62,8 @@ export function useRelaySync(relay: Transport | null, enabled: boolean): void {
             if (what === 'new') newInvites.push(c.profile.displayName);
           },
         });
+        // Finished meetups lose their spot, note and drawings even if Today isn't opened.
+        await pendingIncoming();
         // Send my saved-session list to people I share it with, if it changed (F14).
         await shareSessionsIfChanged(relay);
         // New invites are announced, except during a Recharge block (they wait).

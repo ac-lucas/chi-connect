@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { busyFrom, planDay, type Busy } from './breaks';
-import { energyToday } from './energy';
 
 const DAY = new Date(2027, 3, 12).getTime(); // local midnight
 const t = (hhmm: string) => {
@@ -110,14 +109,7 @@ describe('planDay', () => {
   });
 });
 
-describe('energyToday', () => {
-  it('uses what was set today, and resets to the default on a new day', () => {
-    const now = t('15:00');
-    expect(energyToday({ level: 'charged', setAt: t('08:00') }, now)).toEqual({ level: 'charged', setToday: true });
-    expect(energyToday({ level: 'charged', setAt: t('08:00') - 86_400_000 }, now)).toEqual({ level: 'up-for-it', setToday: false });
-    expect(energyToday(undefined, now)).toEqual({ level: 'up-for-it', setToday: false });
-  });
-
+describe('long stretches', () => {
   it('offers one recharge for a long stretch, not a new one after each accepted recharge', () => {
     const day = [session('09:00', '10:00'), session('10:05', '11:00'), session('11:05', '12:00')];
     const later = session('13:30', '15:00');

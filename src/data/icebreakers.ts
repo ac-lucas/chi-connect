@@ -1,7 +1,7 @@
 // Icebreaker bank (F17): short lines written ahead of time, grouped by situation. No AI at runtime.
 // Tone: calm, a little curious, easy to say out loud. Each one leaves the other person an easy answer.
 
-export type Situation = 'after-talk' | 'lunch' | 'hallway' | 'poster' | 'side-by-side' | 'closer';
+export type Situation = 'after-talk' | 'lunch';
 
 export const ICEBREAKERS: Record<Situation, readonly string[]> = {
   'after-talk': [
@@ -18,27 +18,6 @@ export const ICEBREAKERS: Record<Situation, readonly string[]> = {
     'Anything on the program you’re saving for later?',
     'Found any good quiet spots yet?',
   ],
-  hallway: [
-    'Heading to the same one?',
-    'Which session are you off to next?',
-    'Have you been to anything good today?',
-    'Is it me, or are the rooms really far apart?',
-  ],
-  poster: [
-    'What’s the bit you’d most like feedback on?',
-    'How did you end up working on this?',
-    'What would you do next with more time?',
-  ],
-  'side-by-side': [
-    'Mind if I sit here?',
-    'Want to compare notes after?',
-    'Is this seat taken?',
-  ],
-  closer: [
-    'I’m going to grab a coffee before the next one. Good to meet you.',
-    'I’ll let you get to your next session. Let’s connect?',
-    'I need a quick breather. Catch you later?',
-  ],
 };
 
 /** A topic-aware opener for talk about the talk (F24). Uses only the session's own title and topic names. */
@@ -48,19 +27,6 @@ export function talkOpeners(title: string, topic: string | null): string[] {
   if (topic) lines.push(`Did any of it change how you think about ${topic.toLowerCase()}?`);
   else lines.push(ICEBREAKERS['after-talk'][1]!);
   return lines;
-}
-
-/** A conversation starter for a meetup kind (or just after a session), picked steadily for `key`. */
-export function openerFor(kind: string, key: string): string {
-  const situation: Situation =
-    kind === 'meal' || kind === 'break-together'
-      ? 'lunch'
-      : kind === 'sit-together'
-        ? 'side-by-side'
-        : kind === 'arrive-together' || kind === 'walk-over'
-          ? 'hallway'
-          : 'after-talk'; // 'catch-up' and 'after-session'
-  return pickLine(situation, key);
 }
 
 /** One line for a situation, picked steadily for a given key so it doesn't change on every render. */

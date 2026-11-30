@@ -15,26 +15,6 @@ const P256 = { name: 'ECDH', namedCurve: 'P-256' } as const;
 export const PUBLIC_KEY_CHARS = 87;
 const PUBLIC_KEY = /^[A-Za-z0-9_-]{87}$/;
 
-export const MATCH_COLORS = ['Blue', 'Green', 'Orange', 'Purple', 'Red', 'Yellow', 'Teal', 'Pink'] as const;
-export const MATCH_SHAPES = [
-  { name: 'Triangle', glyph: '▲' },
-  { name: 'Circle', glyph: '●' },
-  { name: 'Square', glyph: '■' },
-  { name: 'Star', glyph: '★' },
-  { name: 'Diamond', glyph: '◆' },
-  { name: 'Hexagon', glyph: '⬢' },
-  { name: 'Heart', glyph: '♥' },
-  { name: 'Moon', glyph: '☾' },
-] as const;
-
-export interface MatchWord {
-  color: (typeof MATCH_COLORS)[number];
-  shape: (typeof MATCH_SHAPES)[number]['name'];
-  glyph: string;
-  /** For display and screen readers, for example "Blue Triangle". */
-  text: string;
-}
-
 export function hasWebCrypto(): boolean {
   return typeof crypto !== 'undefined' && !!crypto.subtle;
 }
@@ -97,13 +77,6 @@ async function deriveSecret(myPrivate: CryptoKey, theirPublic: string, label: st
 /** Seed for the shared shape both phones show when connecting face to face (public parts only, so both can make it). */
 export function matchSeed(mine: PairSide, theirs: PairSide): string {
   return `drawbridge-match-v2:${sorted(mine, theirs)}`;
-}
-
-export async function matchWord(mine: PairSide, theirs: PairSide): Promise<MatchWord> {
-  const h = await sha256(`drawbridge-match-v2:${sorted(mine, theirs)}`);
-  const color = MATCH_COLORS[h[0]! % MATCH_COLORS.length]!;
-  const shape = MATCH_SHAPES[h[1]! % MATCH_SHAPES.length]!;
-  return { color, shape: shape.name, glyph: shape.glyph, text: `${color} ${shape.name}` };
 }
 
 /** The pair's shared secret (base64url). Message keys are derived from it per purpose and mailbox (src/relay/crypto.ts). */

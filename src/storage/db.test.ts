@@ -142,9 +142,9 @@ describe('storage', () => {
   });
 
   it('stores typed settings', async () => {
-    expect(await getSetting('energy')).toBeUndefined();
-    await setSetting('energy', { level: 'charged', setAt: 1 });
-    expect(await getSetting('energy')).toEqual({ level: 'charged', setAt: 1 });
+    expect(await getSetting('quietMode')).toBeUndefined();
+    await setSetting('quietMode', true);
+    expect(await getSetting('quietMode')).toBe(true);
   });
 
   it('removing a connection deletes their notes and leaves others alone', async () => {

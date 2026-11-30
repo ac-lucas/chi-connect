@@ -17,6 +17,9 @@ export function startOfDay(ts: number): number {
 }
 
 /** Midnight at the start of the next day. Not `+ 24 h`: days are 23 or 25 hours long when clocks change. */
+/** The items that start on the day beginning at `day` (local midnight). */
+export const onDay = <T extends { start: number }>(items: T[], day: number): T[] => items.filter((i) => i.start >= day && i.start < nextDay(day));
+
 export function nextDay(ts: number): number {
   const d = new Date(startOfDay(ts));
   d.setDate(d.getDate() + 1);
@@ -82,4 +85,13 @@ export function timeRangeSpoken(start: number, end: number): string {
 
 export function dayLabel(day: number, style: 'short' | 'long' = 'short'): string {
   return new Date(day).toLocaleDateString(undefined, style === 'short' ? { weekday: 'short', day: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+const byId = new WeakMap<Program, Map<string, ProgramSession>>();
+/** A session by its ID, through a lookup built once per program (the program can hold thousands of sessions). */
+export function sessionById(p: Program, id: string | undefined): ProgramSession | undefined {
+  if (!id) return undefined;
+  let m = byId.get(p);
+  if (!m) byId.set(p, (m = new Map(p.sessions.map((s) => [s.id, s]))));
+  return m.get(id);
 }

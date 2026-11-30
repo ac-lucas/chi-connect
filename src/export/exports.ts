@@ -1,5 +1,6 @@
 // Exports (F09): your own data out of the app, as files you keep. Made on the phone; nothing is uploaded.
 // Every format escapes what it must: names and notes come from other people or free text.
+import { dayKey } from '../program/program';
 import type { CatchUpItem, Connection, FollowUp, Note } from '../model/types';
 
 const real = (cs: Connection[]) => cs.filter((c) => c.state === 'connected');
@@ -79,10 +80,8 @@ function fold(line: string): string {
   out.push(cur);
   return out.join('\r\n ');
 }
-const day = (t: number) => {
-  const d = new Date(t);
-  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-};
+/** An all-day date for the calendar file: YYYYMMDD in local time. */
+const day = (t: number) => dayKey(t).replace(/-/g, '');
 const stamp = (t: number) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
 export function toIcs(followUps: FollowUp[], connections: Connection[], now = Date.now()): string {

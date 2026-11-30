@@ -190,11 +190,6 @@ export interface CatchUpItem {
   addedAt: number;
 }
 
-export interface EnergySetting {
-  level: EnergyLevel;
-  setAt: number;
-}
-
 /** A one-way connect code we've shown (QR, link or six-digit code). Requests to it arrive in its mailbox. */
 export interface Intro {
   nonce: string;

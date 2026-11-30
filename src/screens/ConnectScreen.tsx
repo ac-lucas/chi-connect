@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { CloseButton } from '../ui/CloseButton';
 import { hasWebCrypto, matchSeed, newPairKey, pairSecret, type PairKey } from '../connect/pairing';
 import { matchDrawing } from '../schedule/doodle';
-import { HoldUpDialog } from './ShapeCard';
+import { HoldUpDialog } from './HoldUpDialog';
 import { DoodleGraphic, DoodleReplay } from './DoodleCard';
 import { decodeCode, DecodeError, FACE_TO_FACE_TTL_MS, fitLink, type ConnectPayload, type DecodeProblem } from '../connect/payload';
 import { QrCode } from '../connect/QrCode';
@@ -293,11 +293,8 @@ export function ConnectScreen({ profile, relay, initialCode, onOneWayCode, onCon
               lead="Hold it next to theirs. Same one?"
               onClose={() => setShowShape(false)}
               art={<DoodleReplay items={[{ doodle: match.doodle, label: match.word }]} fg={match.color.fg} bg={match.color.bg} />}
-            >
-              <h2 id="findme-word" class="findme-word doodle-title">
-                {match.word}
-              </h2>
-            </HoldUpDialog>
+              title={match.word}
+            />
           )}
 
           <section class="stack" aria-labelledby="still-show">

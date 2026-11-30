@@ -7,19 +7,16 @@ import type { Transport } from '../relay/transport';
 import type { PlannedBreak } from '../schedule/breaks';
 import { announce } from '../ui/announce';
 import { keepingFocus } from '../ui/focus';
-import { DoodleGraphic, DoodlePad, promptText } from './DoodleCard';
-import { decodeDoodle, doodleColor, drawingOf, generateDoodle, isPromptKey, rememberPrompt } from '../schedule/doodle';
+import { DoodleGraphic, DoodlePad, promptOf, promptText } from './DoodleCard';
+import { doodleColor, doodleOr, drawingOf, rememberPrompt } from '../schedule/doodle';
 import { getSetting, setSetting } from '../storage/db';
 
 interface Props {
   invites: Invite[];
-  connections: Connection[];
   items: ScheduleItem[];
   relay: Transport | null;
   /** Set during a Recharge block: new invites wait until it ends. */
   heldUntil: number | null;
-  /** Where a simulated invite can go (the next suggested break today). */
-  nextBreak: PlannedBreak | null;
   /** After a yes: show the day the meetup is on. */
   onAccepted?: (start: number) => void;
   /** No profile yet: saying yes opens setup first, then comes back here to draw (see `resumeYes`). */
@@ -33,7 +30,7 @@ interface Props {
 const clock = clockTime;
 
 /** Incoming invites with Yes and Not now. Answering no tells nobody. */
-export function InvitesPanel({ invites, connections, items, relay, heldUntil, onAccepted, needsProfile, onYesNeedsProfile, resumeYes, onResumed }: Props) {
+export function InvitesPanel({ invites, items, relay, heldUntil, onAccepted, needsProfile, onYesNeedsProfile, resumeYes, onResumed }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** Saying yes is two steps: draw yours (or skip), then send. */
@@ -118,7 +115,7 @@ export function InvitesPanel({ invites, connections, items, relay, heldUntil, on
             {/* Their drawing, small: just a preview. It's held up later, so no words about it here. */}
             <div class="doodle-invite">
               <span class="doodle-swatch" style={{ background: doodleColor(i.id).bg, color: doodleColor(i.id).fg }}>
-                <DoodleGraphic doodle={(i.doodle && decodeDoodle(i.doodle)) || generateDoodle(i.id)} size="4.5rem" label={drawingOf(i.senderName, isPromptKey(i.prompt) ? promptText(i.prompt) : undefined)} />
+                <DoodleGraphic doodle={doodleOr(i.doodle, i.id)} size="4.5rem" label={drawingOf(i.senderName, promptOf(i.prompt))} />
               </span>
             </div>
             {clash && <p class="hint">Heads-up: overlaps {clash.title}.</p>}

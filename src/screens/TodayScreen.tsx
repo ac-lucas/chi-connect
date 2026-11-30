@@ -3,10 +3,10 @@
 // without anyone calling refresh. The day's rows, actions and forms live in ./today/.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Invite, ScheduleItem } from '../model/types';
-import { clockTime as clock, dayLabel, nextDay, programDays, startOfDay, timeRangeSpoken } from '../program/program';
+import { clockTime as clock, dayLabel, nextDay, onDay, overlaps, programDays, startOfDay, timeRangeSpoken } from '../program/program';
 import type { Program } from '../program/types';
 import { busyFrom, planDay, type PlannedBreak } from '../schedule/breaks';
-import { energyForDay, startingEnergy } from '../schedule/energy';
+import { levelForDay } from '../schedule/energy';
 import { holdsInvites, inviteTitle } from '../schedule/invites';
 import type { Transport } from '../relay/transport';
 import { dismiss, getSetting, putScheduleItem, setSetting } from '../storage/db';
@@ -56,12 +56,12 @@ const TIDY_EVERY_MS = 3 * 60_000;
 export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onInvite, day: shownDay, onDayChange, highlight, onHighlightShown, onRecap, needsProfile, onYesNeedsProfile, resumeYes, onResumed, onConnect }: Props) {
   const heading = useScreenHeading<HTMLHeadingElement>();
   const now = useClock(30_000);
-  const { items, energy, energyDays, skipped, invites, incoming, connections, hiddenPrompts } = useTodayData(Math.floor(now / TIDY_EVERY_MS));
+  const { items, energyDays, skipped, invites, incoming, connections, hiddenPrompts } = useTodayData(Math.floor(now / TIDY_EVERY_MS));
 
   const days = useMemo(() => programDays(program), [program]);
   const today = startOfDay(now);
   // Once everything planned for today is over, open on the next day instead of a column of "Ended".
-  const todayItems = items.filter((i) => i.start >= today && i.start < nextDay(today) && i.type !== 'catch-up');
+  const todayItems = onDay(items, today).filter((i) => i.type !== 'catch-up');
   const todayOver = todayItems.some((i) => i.type === 'session') && todayItems.every((i) => i.end <= now);
   const dayAfter = days.find((d) => d > today);
   const fallbackDay = days.includes(today) ? (todayOver && dayAfter !== undefined ? dayAfter : today) : (days[0] ?? today);
@@ -74,19 +74,19 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
     setProtecting(false);
     setTimeout(() => protectBtn.current?.focus(), 0); // back to the button that opened it
   };
-  const [shapeFor, setShapeFor] = useState<{ id: string; context: string } | null>(null);
+  const [shapeFor, setShapeFor] = useState<string | null>(null);
   const [openFor, setOpenFor] = useState<{ key: string; title: string } | null>(null);
   /** One row open at a time, and one swiped open at a time. */
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [swipedRow, setSwipedRow] = useState<{ key: string; side: 'left' | 'right' } | null>(null);
   /** Read live, so a yes that arrives while it's up joins the drawings. */
-  const shapeInvite = shapeFor ? invites.find((i) => i.id === shapeFor.id) : undefined;
+  const shapeInvite = shapeFor ? invites.find((i) => i.id === shapeFor) : undefined;
 
   // Each day has its own energy, so a judge (or anyone) can plan an easy last day and a big day two.
-  const { level: dayLevel, set: energySet } = energyForDay(energyDays, energy, day, startingEnergy(Math.max(0, days.indexOf(day))));
+  const { level: dayLevel, set: energySet } = levelForDay(energyDays, day, days);
   /** Not over yet: today, or a day ahead. Breaks, suggestions and simulated invites only make sense here. */
   const upcoming = nextDay(day) > now;
-  const dayItems = useMemo(() => items.filter((i) => i.start >= day && i.start < nextDay(day)), [items, day]);
+  const dayItems = useMemo(() => onDay(items, day), [items, day]);
   const plan = useMemo(() => {
     const mealInvites = new Set(invites.filter((i) => i.kind === 'meal').map((i) => i.id));
     return planDay(busyFrom(dayItems, mealInvites), day, dayLevel, undefined, new Set(skipped));
@@ -217,7 +217,7 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
           <p class="shape-line">
             <DoodleBadge inviteId={meetupNow.invite.id} doodle={myDoodleOf(meetupNow.invite)} text="Look for your drawing" />
           </p>
-          <button type="button" class="button big" onClick={() => setShapeFor({ id: meetupNow.invite!.id, context: meetupContext(meetupNow.item, meetupNow.invite!) })}>
+          <button type="button" class="button big" onClick={() => setShapeFor(meetupNow.invite!.id)}>
             Hold up their drawing to find each other
           </button>
           <div class="actions">
@@ -252,11 +252,9 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
 
       <InvitesPanel
         invites={incoming}
-        connections={connections}
         items={items}
         relay={relay}
         heldUntil={holding ? holding.end : null}
-        nextBreak={nextBreak}
         onAccepted={(start) => setDay(startOfDay(start))}
         needsProfile={needsProfile}
         onYesNeedsProfile={onYesNeedsProfile}
@@ -302,7 +300,7 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
                 onInviteFromSession={inviteFromSession}
                 onInviteFromBreak={inviteFromBreak}
                 onInviteMore={inviteMore}
-                onShowShape={(inv, context) => setShapeFor({ id: inv.id, context })}
+                onShowShape={(inv) => setShapeFor(inv.id)}
                 onOpenToMeet={(key, title) => setOpenFor({ key, title })}
                 onInviteMoreTo={inviteMoreTo}
                 open={openRow === rowKey(r)}
@@ -311,7 +309,7 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
                 onSwipe={(side) => setSwipedRow(side ? { key: rowKey(r), side } : null)}
                 highlighted={!!highlight && meetupOf(r)?.invite?.id === highlight}
                 clashWith={
-                  r.kind === 'protected' ? dayItems.find((i) => i.type === 'session' && i.start < r.item.end && i.end > r.item.start)?.title : undefined
+                  r.kind === 'protected' ? dayItems.find((i) => i.type === 'session' && overlaps(i, r.item))?.title : undefined
                 }
               />
             ))}
@@ -351,7 +349,7 @@ export function TodayScreen({ name, program, relay, myTopics, onAddSessions, onI
         />
       )}
 
-      {shapeFor && shapeInvite && <MeetupDoodleView invite={shapeInvite} people={connections} context={shapeFor.context} onClose={() => setShapeFor(null)} />}
+      {shapeFor && shapeInvite && <MeetupDoodleView invite={shapeInvite} people={connections} onClose={() => setShapeFor(null)} />}
     </section>
   );
 }

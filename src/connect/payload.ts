@@ -6,6 +6,7 @@
 // needed) where it doesn't, so every device can make and read both forms.
 // Everything decoded here is untrusted: size-limited, strictly parsed, and cleaned field by field.
 
+import { RANDOM_ID } from '../model/ids';
 import { knownTagById, resolveTag } from '../model/tags';
 import { cleanText, cleanUrl, graphemes, LIMITS } from '../model/text';
 import type { SharedProfile, Tag } from '../model/types';
@@ -25,7 +26,7 @@ export const MAX_JSON_BYTES = 4096;
 /** Face-to-face codes only work for a short time, so a photo of one is of little use later. */
 export const FACE_TO_FACE_TTL_MS = 10 * 60 * 1000;
 const MAX_FUTURE_MS = 24 * 60 * 60 * 1000;
-const ID = /^[A-Za-z0-9_-]{22}$/;
+const ID = RANDOM_ID;
 
 export type ConnectMode = 'f' | 'r'; // face-to-face, regular one-way
 

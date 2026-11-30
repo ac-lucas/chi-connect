@@ -1,7 +1,6 @@
 // Schedule overlap (F14): with someone's say-so, see which of your saved sessions they saved too.
 // Opt-in per person, session-level only, revocable (turning it off sends an empty list). Connected pairs only.
 import type { Connection } from '../model/types';
-import type { Program, ProgramSession } from '../program/types';
 import { MAX_SHARED_SESSIONS, sendPairMessage } from '../relay/protocol';
 import type { Transport } from '../relay/transport';
 import { listAllSchedule, listConnections, updateConnection } from '../storage/db';

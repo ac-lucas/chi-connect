@@ -4,7 +4,6 @@ import { randomId } from '../model/ids';
 import type { Connection } from '../model/types';
 import { parseWireInvite } from '../relay/invites';
 import { getInvite, listAllSchedule, putConnection, resetDatabaseForTests } from '../storage/db';
-import { findMeCard } from './findme';
 import { decodeDoodle, encodeDoodle, generateDoodle } from './doodle';
 import { acceptInvite, addPeopleToInvite, cancelInvite, declineInvite, handleInviteMessage, pendingIncoming, sendInvite } from './invites';
 import { describeSpot } from './spot';
@@ -205,14 +204,7 @@ describe('sending and answering', () => {
   });
 });
 
-describe('find-me card and spots', () => {
-  it('is the same for everyone in a meetup and varies between meetups', async () => {
-    const id = randomId();
-    expect(await findMeCard(id)).toEqual(await findMeCard(id));
-    const words = new Set<string>();
-    for (let i = 0; i < 30; i++) words.add((await findMeCard(randomId())).word);
-    expect(words.size).toBeGreaterThan(10);
-  });
+describe('spots', () => {
   it('describes spots in plain words', () => {
     expect(describeSpot({ row: 'back', side: 'left', aisleSeat: true })).toBe('Back left, aisle seat');
     expect(describeSpot({ row: 'middle', side: 'center' })).toBe('Middle center');

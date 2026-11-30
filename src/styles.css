@@ -169,7 +169,6 @@ legend { font-weight: 700; padding: 0 0.25rem; }
 .segmented button[aria-pressed='true'] { background: var(--accent); color: var(--accent-fg); text-decoration: underline; text-underline-offset: 0.3em; }
 .match { border-width: 2px; border-color: var(--accent); }
 .match-card { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 1rem; border-radius: var(--radius); text-align: center; }
-.match-word { font-size: 2rem; font-weight: 800; margin: 0; line-height: 1.2; }
 .match-pattern { margin: 0; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; }
 details summary { cursor: pointer; min-height: var(--min-target); display: flex; align-items: center; color: var(--accent); font-weight: 600; }
 .details-body { padding-top: 0.5rem; }
@@ -254,7 +253,6 @@ select { font: inherit; color: var(--fg); background: var(--surface); min-height
 .invite-title { margin: 0; font-size: 1.125rem; }
 .invite-note { font-style: italic; }
 .day-row.is-social { border-width: 2px; border-color: var(--accent); background: var(--accent-soft); }
-.try-it { border-style: dashed; }
 .spot-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.375rem; }
 .spot-cell {
   display: flex; align-items: center; justify-content: center; text-align: center; gap: 0.25rem;
@@ -275,10 +273,7 @@ select { font: inherit; color: var(--fg); background: var(--surface); min-height
 /* The ring takes the card's own text color: always at least 5.2:1 against the card, whatever its color. */
 .findme :focus-visible { outline-color: var(--findme-fg, currentColor); }
 .findme-lead { font-size: 1.125rem; margin: 0; padding: 0 3.25rem; } /* clear of the corner close button */
-.findme .shape-graphic { width: min(70vw, 48vh); height: auto; }
-.findme-context { margin: 0; font-size: 1.125rem; font-weight: 600; }
 .findme-word { font-size: clamp(2rem, 10vw, 4rem); margin: 0; letter-spacing: 0.02em; }
-.findme-pattern { margin: 0; font-size: 1.25rem; text-transform: uppercase; letter-spacing: 0.1em; }
 .findme-done { font: inherit; font-weight: 800; border: 0; border-radius: 999px; padding: 0.75rem 2.5rem; min-height: var(--min-target); cursor: pointer; }
 .findme-close {
   position: absolute; top: max(0.75rem, env(safe-area-inset-top)); right: max(0.75rem, env(safe-area-inset-right));
@@ -307,9 +302,6 @@ select { font: inherit; color: var(--fg); background: var(--surface); min-height
 .papers { margin: 0; padding-left: 1.25rem; }
 .papers li + li { margin-top: 0.375rem; }
 .recap { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
-.recap-card p { margin: 0.25rem 0; }
-.recap-big { font-size: 3rem; font-weight: 800; line-height: 1; color: var(--accent); margin: 0; }
-.recap-big.inline { font-size: 2rem; }
 .recap-label { font-weight: 700; }
 
 .quick-capture { border-left: 6px solid var(--accent); }
@@ -324,7 +316,6 @@ textarea { font: inherit; color: var(--fg); background: var(--surface); padding:
   display: inline-flex; align-items: center; gap: 0.375rem; vertical-align: middle;
   padding: 0.125rem 0.625rem 0.125rem 0.375rem; border-radius: 999px; font-weight: 800; white-space: nowrap;
 }
-.shape-badge .shape-graphic { flex: none; }
 .shape-line { margin: 0; line-height: 2; }
 .shape-now { border: 3px solid var(--accent); }
 .shape-now h3 { margin: 0; }
@@ -433,9 +424,6 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
   padding: 0.5rem 1.25rem; min-height: var(--min-target); cursor: pointer;
 }
 .doodle-title { font-size: clamp(1.75rem, 8vw, 3rem); }
-@media (prefers-reduced-motion: reduce) {
-  .doodle-graphic.erasing path { transition: none; }
-}
 
 /* Hold-up card on a wide screen (a phone turned sideways or on a mount, a tablet, a laptop). Stacked, the drawing
    or shape would be capped at half the screen height; here it sits on the left at nearly full height and the words
@@ -449,7 +437,6 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
   }
   .findme-lead { padding: 0; }
   .findme-word { font-size: clamp(1.75rem, 5vw, 3rem); }
-  .findme > .shape-graphic,
   .findme .doodle-replay > .doodle-graphic {
     position: fixed; left: max(1.5rem, env(safe-area-inset-left)); top: 0; bottom: 0; margin: auto 0;
     width: var(--art); height: var(--art);
@@ -458,7 +445,7 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
 /* A phone on its side: little height, so tighter spacing to keep the words on one screen where possible. */
 @media (orientation: landscape) and (max-height: 32rem) {
   .findme { gap: 0.5rem; padding-top: max(0.75rem, env(safe-area-inset-top)); padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
-  .findme-lead, .findme-context { font-size: 1rem; }
+  .findme-lead { font-size: 1rem; }
   .findme-word, .doodle-title { font-size: clamp(1.5rem, 7vh, 2.25rem); }
   .findme-brand { padding-top: 0; }
   .doodle-replay { gap: 0.375rem; }
@@ -474,7 +461,6 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
 .day-row { position: relative; overflow: hidden; touch-action: pan-y; }
 .day-row > :not(.swipe-action) { transform: translateX(var(--drag, 0px)); transition: transform 0.15s ease-out; }
 .day-row.dragging > :not(.swipe-action) { transition: none; }
-@media (prefers-reduced-motion: reduce) { .day-row > :not(.swipe-action) { transition: none; } }
 .swipe-action {
   position: absolute; top: 0; bottom: 0; width: 88px; border: 0; font: inherit; font-weight: 700;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; cursor: pointer;

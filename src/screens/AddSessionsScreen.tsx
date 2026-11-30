@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CloseButton } from '../ui/CloseButton';
 import { knownTagById } from '../model/tags';
-import type { ScheduleItem } from '../model/types';
 import { dayLabel, MAX_RESULTS, overlaps, programDays, searchSessions, timeRange, timeRangeSpoken } from '../program/program';
 import { FORMAT_LABELS, type Program, type ProgramSession } from '../program/types';
 import { deleteScheduleItem, listAllSchedule, listConnections, putScheduleItem } from '../storage/db';
 import { alsoGoing, namesList } from '../schedule/overlap';
-import type { Connection } from '../model/types';
 import { announce } from '../ui/announce';
 import { useScreenHeading } from '../ui/useScreenHeading';
 import { savedId } from '../schedule/starter';
@@ -22,7 +20,7 @@ interface Props {
 /** Quick-add (F10): search and tap. No browsing screens. */
 export function AddSessionsScreen({ program, initialDay, onDone }: Props) {
   const heading = useScreenHeading<HTMLHeadingElement>();
-  const days = programDays(program);
+  const days = useMemo(() => programDays(program), [program]);
   const [day, setDay] = useState(days.includes(initialDay) ? initialDay : days[0]!);
   const [query, setQuery] = useState('');
   const saved = useLive(async () => (await listAllSchedule()).filter((s) => s.type === 'session'), ['schedule']) ?? [];

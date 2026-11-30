@@ -1,4 +1,10 @@
-export { toBase64Url } from '../model/ids';
+// base64url (RFC 4648 §5, no padding): how keys, IDs and ciphertext are written as text.
+
+export function toBase64Url(bytes: Uint8Array): string {
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
 
 const B64URL = /^[A-Za-z0-9_-]*$/;
 

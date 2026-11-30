@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'preact/hooks';
-import type { CatchUpItem } from '../model/types';
 import { dayLabel } from '../program/program';
 import { deleteCatchUp, listCatchUp } from '../storage/db';
 import { announce } from '../ui/announce';

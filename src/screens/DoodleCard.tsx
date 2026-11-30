@@ -3,28 +3,28 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Connection, Invite } from '../model/types';
 import {
   countPoints,
-  decodeDoodle,
   doodleColor,
+  doodleOr,
   doodlePath,
   DOODLE_LIMITS,
   drawingOf,
   encodeDoodle,
-  generateDoodle,
   isPromptKey,
+  makeForMe,
   pickedName,
   PROMPTS,
-  skipDoodle,
   thin,
   type Doodle,
   type Point,
 } from '../schedule/doodle';
-import { HoldUpDialog } from './ShapeCard';
+import { HoldUpButton, HoldUpDialog } from './HoldUpDialog';
 
 const STROKE = 9;
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const decode = (s: string | undefined, fallbackSeed: string): Doodle => (s && decodeDoodle(s)) || generateDoodle(fallbackSeed);
 
 export const promptText = (key: string | undefined) => (isPromptKey(key) ? PROMPTS[key] : 'anything at all');
+/** The prompt's words, or nothing for an invite without one (so a label doesn't say "anything at all"). */
+export const promptOf = (key: string | undefined) => (isPromptKey(key) ? PROMPTS[key] : undefined);
 
 /** A still doodle. */
 export function DoodleGraphic({ doodle, size, label }: { doodle: Doodle; size?: string; label?: string }) {
@@ -55,7 +55,7 @@ export function DoodleBadge({ inviteId, doodle, text }: { inviteId: string; dood
 
 /** The doodle you look for at the meetup: your own. */
 export function myDoodleOf(inv: Invite): Doodle {
-  return inv.outgoing ? decode(inv.doodle, inv.id) : decode(inv.myDoodle, `${inv.id}:me`);
+  return inv.outgoing ? doodleOr(inv.doodle, inv.id) : doodleOr(inv.myDoodle, `${inv.id}:me`);
 }
 
 /**
@@ -154,7 +154,7 @@ export function DoodlePad({ prompt, onChange }: { prompt: string; onChange: (enc
         <button type="button" class="button quiet" disabled={!strokes.length} onClick={() => commit([])}>
           Clear
         </button>
-        <button type="button" class="button quiet" onClick={() => commit(skipDoodle().map((s) => [...s]))}>
+        <button type="button" class="button quiet" onClick={() => commit(makeForMe().map((s) => [...s]))}>
           Make one for me
         </button>
       </div>
@@ -181,9 +181,9 @@ const STILL_MS = 6000;
 /**
  * Draws each doodle the way it was drawn, stroke by stroke, with a pencil; holds it; erases; moves to the next.
  * One doodle is drawn once and stays. With reduced motion there is no drawing or pencil: doodles swap in place.
- * Anything that moves by itself has Pause (WCAG 2.2.2), and Next for more than one.
+ * Anything that moves by itself has Pause (WCAG 2.2.2), and Next for more than one. `label` is read out (it may
+ * name the person); `shown`, if given, is what the room sees under it instead.
  */
-/** `label` is read out (it may name the person); `shown`, if given, is what the room sees under it instead. */
 export function DoodleReplay({ items, fg, bg }: { items: { doodle: Doodle; label: string; shown?: string }[]; fg: string; bg: string }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -280,14 +280,14 @@ export function DoodleReplay({ items, fg, bg }: { items: { doodle: Doodle; label
       {(many || !still) && (
         <div class="actions doodle-controls">
           {many && (
-            <button type="button" class="findme-small" style={{ color: fg, borderColor: fg }} onClick={() => setPaused((p) => !p)}>
+            <HoldUpButton fg={fg} onClick={() => setPaused((p) => !p)}>
               {paused ? 'Play' : 'Pause'}
-            </button>
+            </HoldUpButton>
           )}
           {many && (
-            <button type="button" class="findme-small" style={{ color: fg, borderColor: fg }} onClick={() => setIndex((i) => (i + 1) % items.length)}>
+            <HoldUpButton fg={fg} onClick={() => setIndex((i) => (i + 1) % items.length)}>
               Next
-            </button>
+            </HoldUpButton>
           )}
         </div>
       )}
@@ -300,14 +300,14 @@ export function DoodleReplay({ items, fg, bg }: { items: { doodle: Doodle; label
  * Everyone looks for their own. The drawing takes the screen; one line under it says whose it is and shows yours
  * small. "Show mine instead" swaps to your own (the others saw it on the invite).
  */
-export function MeetupDoodleView({ invite, people, onClose }: { invite: Invite; people: Connection[]; context?: string; onClose: () => void }) {
+export function MeetupDoodleView({ invite, people, onClose }: { invite: Invite; people: Connection[]; onClose: () => void }) {
   const [mine, setMine] = useState(false);
   const c = doodleColor(invite.id);
   const own = myDoodleOf(invite);
   const nameOf = (id: string) => people.find((p) => p.id === id)?.profile.displayName ?? 'Someone';
 
   // The room can see this screen, so it never shows names: just the prompt. Screen readers still hear whose it is.
-  const prompt = isPromptKey(invite.prompt) ? promptText(invite.prompt) : undefined;
+  const prompt = promptOf(invite.prompt);
   const shown = prompt ? `“${prompt}”` : 'Their drawing';
   // A picked drawing (they skipped drawing) says what it is, so it doesn't look like a wrong answer to the prompt.
   const item = (doodle: Doodle, name: string) => {
@@ -315,8 +315,8 @@ export function MeetupDoodleView({ invite, people, onClose }: { invite: Invite; 
     return { doodle, label: p ? `${drawingOf(name, prompt)}: Drawbridge picked ${p}` : drawingOf(name, prompt), shown: p ? `${shown} · picked: ${p}` : shown };
   };
   const theirs: { doodle: Doodle; label: string; shown: string }[] = invite.outgoing
-    ? invite.acceptedIds.map((id) => item(decode(invite.guestDoodles?.[id], `${invite.id}:${id}`), nameOf(id)))
-    : [item(decode(invite.doodle, invite.id), invite.senderName)];
+    ? invite.acceptedIds.map((id) => item(doodleOr(invite.guestDoodles?.[id], `${invite.id}:${id}`), nameOf(id)))
+    : [item(doodleOr(invite.doodle, invite.id), invite.senderName)];
   // Sent, but nobody has said yes yet: show your own drawing (they saw it on the invite).
   const waiting = invite.outgoing && theirs.length === 0;
   const showMine = mine || waiting;
@@ -344,18 +344,16 @@ export function MeetupDoodleView({ invite, people, onClose }: { invite: Invite; 
       srHint={srHint}
       onClose={onClose}
       art={<DoodleReplay key={showMine ? 'mine' : 'theirs'} items={items} fg={c.fg} bg={c.bg} />}
+      title={title}
+      titleSpoken={titleSpoken}
       actions={
         !waiting && (
-          <button type="button" class="findme-small" style={{ color: c.fg, borderColor: c.fg }} onClick={() => setMine((m) => !m)}>
+          <HoldUpButton fg={c.fg} onClick={() => setMine((m) => !m)}>
             {mine ? 'Show theirs' : 'Show mine instead'}
-          </button>
+          </HoldUpButton>
         )
       }
     >
-      <h2 id="findme-word" class="findme-word doodle-title">
-        <span aria-hidden="true">{title}</span>
-        <span class="visually-hidden">{titleSpoken}</span>
-      </h2>
       {pickedNow && (
         <p class="findme-picked" aria-hidden="true">
           Picked by Drawbridge: {pickedNow}

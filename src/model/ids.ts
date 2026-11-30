@@ -7,11 +7,12 @@ export function randomBytes(n: number): Uint8Array {
   return out;
 }
 
-export function toBase64Url(bytes: Uint8Array): string {
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
+import { toBase64Url } from '../connect/base64url';
+
+export { toBase64Url };
+
+/** What a randomId() looks like: 22 base64url characters. */
+export const RANDOM_ID = /^[A-Za-z0-9_-]{22}$/;
 
 /** 128-bit random ID, base64url (22 characters). */
 export function randomId(): string {

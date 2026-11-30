@@ -2,7 +2,7 @@
 // says yes holds the same doodle up to find each other. It travels inside the encrypted invite as a few hundred
 // bytes of stroke points. Untrusted on arrival: decodeDoodle checks every byte.
 import { fromBase64Url, toBase64Url } from '../connect/base64url';
-import { CARD_COLORS } from './findme';
+import { CARD_COLORS } from './colors';
 
 /** A point on a 256 x 256 grid. */
 export type Point = readonly [number, number];
@@ -200,8 +200,8 @@ export function doodleRecipe(seed: string): { layout: number; shapes: string[] }
 /**
  * A drawing made from a seed: two or three simple shapes (out of 25) in one of seven layouts, each a little tilted
  * and wobbly so it reads as hand-drawn. Thousands of combinations that are easy to tell apart at a glance. Used
- * when someone doesn't draw, for "Make one for me", for demo people, and for invites from before doodles existed
- * (seeded by the invite ID, so everyone in the meetup sees the same one).
+ * for Open to meet, connecting face to face, and invites without a drawing (seeded by the invite ID, so everyone in
+ * the meetup sees the same one). Someone who skips drawing gets a picked one instead (makeForMe).
  */
 export function generateDoodle(seed: string): Doodle {
   const { layout, shapes } = doodleRecipe(seed);
@@ -409,10 +409,8 @@ export function doodlePath(d: Doodle): string {
   return parts.join('');
 }
 
-/** The doodle for a meetup: the one the sender drew, else one made from the invite ID. */
-export function doodleFor(inv: { id: string; doodle?: string }): Doodle {
-  return (inv.doodle && decodeDoodle(inv.doodle)) || generateDoodle(inv.id);
-}
+/** A sent drawing, or (if there's none or it doesn't decode) one made from `seed`, the same on every phone. */
+export const doodleOr = (encoded: string | undefined, seed: string): Doodle => (encoded && decodeDoodle(encoded)) || generateDoodle(seed);
 
 /** The card color for a meetup (the same on every phone), from the colors already checked for contrast. */
 export function doodleColor(inviteId: string): (typeof CARD_COLORS)[number] {
@@ -477,8 +475,8 @@ export function rememberPrompt(used: readonly string[], key: string | undefined)
  */
 export const drawingOf = (name: string, prompt?: string) => (prompt ? `${name}’s drawing for “${prompt}”` : `${name}’s drawing`);
 
-/** A drawing for someone who skips drawing: a picked one, made fresh, then sent like a real one. */
-export const skipDoodle = (): Doodle => makeForMe();
+/** A drawing for someone who skips drawing, ready to send: a picked one, made fresh, sent like a real one. */
+export const skippedDoodle = (): string => encodeDoodle(makeForMe());
 
 /**
  * The drawing two people check when connecting face to face: made from a seed both phones share, so both show the

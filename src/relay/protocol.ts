@@ -15,18 +15,17 @@
 //  its hello sealed with the CPace key: only someone who had the code can open it, and the relay has nothing it can
 //  crack offline. A's card goes back with A's yes, sealed with the pair secret.
 
-import { randomId } from '../model/ids';
-import type { Connection, Intro, MeetingSpot, SharedProfile } from '../model/types';
-import { cpaceFinish, cpaceStart, ELEMENT_CHARS, isElementText, newSid, type CpaceShare } from './cpace';
-import { cleanText } from '../model/text';
-import { cleanSpot } from '../schedule/spot';
-import { LIMITS_INVITE, parseWireInvite, type WireInvite } from './invites';
+import { RANDOM_ID, randomId } from '../model/ids';
+import type { Connection, Intro, SharedProfile } from '../model/types';
+// The CPace maths (and @noble) loads only when a six-digit code is used: see cpaceMaths below.
+import { ELEMENT_CHARS, isElementText, newSid } from './cpaceText';
+import { parseWireInvite, type WireInvite } from './invites';
 import { decodeDoodle, encodeDoodle } from '../schedule/doodle';
 import { decodeCode, encodeCode, profileFromWire, profileToWire, type ConnectPayload } from '../connect/payload';
 import { helloSecret, isPublicKeyText, newPairKey, pairSecret, PUBLIC_KEY_CHARS } from '../connect/pairing';
 import { ADDRESS, isInHome, newAddress, splitAddress, type Home } from './address';
 import { codeKey, mailboxKey, open, seal } from './crypto';
-import type { Transport } from './transport';
+import { RelayError, type Transport } from './transport';
 
 /** One-way codes last a little under a day, leaving room for phone clocks that disagree. */
 export const INTRO_TTL_MS = 20 * 60 * 60 * 1000;
@@ -44,7 +43,7 @@ export function clampSentAt(created: number, now: number): number {
   if (!Number.isFinite(created)) return now;
   return Math.min(now, Math.max(now - (MESSAGE_TTL_S * 1000 + 60 * 60 * 1000), created));
 }
-const ID = /^[A-Za-z0-9_-]{22}$/;
+const ID = RANDOM_ID;
 const SESSION_ID = /^[A-Za-z0-9_-]{1,40}$/;
 export const MAX_SHARED_SESSIONS = 300;
 
@@ -220,10 +219,6 @@ function parsePairMessage(value: unknown): PairMessage | null {
   return null;
 }
 
-export async function openPairMessage(c: Connection, ct: string): Promise<PairMessage | null> {
-  return parsePairMessage(await openPair(c, ct));
-}
-
 export interface SyncStore {
   intros(): Promise<Intro[]>;
   connections(): Promise<Connection[]>;
@@ -235,6 +230,10 @@ export interface SyncStore {
   /** Message IDs handled last sync, to ack on this one (kept on the phone, so closing the app loses nothing). */
   acks(): Promise<string[]>;
   setAcks(ids: string[]): Promise<void>;
+  /** Nonces of requests turned down here: a resent copy is cleared, not shown again. */
+  declined?(): Promise<string[]>;
+  /** A six-digit code's secret has been used: drop it (each code is good for one request). */
+  usedCodeShare?(introNonce: string, sid: string): Promise<void>;
 }
 
 export interface SyncResult {
@@ -262,7 +261,7 @@ export async function syncOnce(t: Transport, home: Home, store: SyncStore, now =
   const reply = await t.sync(home, { keep, ack: pendingAcks });
   result.more = reply.more;
   const handled: string[] = [];
-  const knownNonces = new Set(conns.map((c) => c.theirNonce).filter(Boolean));
+  const knownNonces = new Set([...conns.map((c) => c.theirNonce).filter(Boolean), ...((await store.declined?.()) ?? [])]);
   let waiting = conns.filter((c) => c.state === 'pending-received').length;
 
   for (const intro of intros) {
@@ -273,7 +272,9 @@ export async function syncOnce(t: Transport, home: Home, store: SyncStore, now =
       const full = waiting >= MAX_PENDING_REQUESTS;
       try {
         const sentAt = clampSentAt(m.created, now);
-        const pending = full ? null : m.ct.startsWith(CODE_HELLO) ? await openCodeHello(intro, m.ct, now, sentAt) : await openHello(intro, m.ct, now, sentAt);
+        let usedSid: string | null = null;
+        const pending = full ? null : m.ct.startsWith(CODE_HELLO) ? await openCodeHello(intro, m.ct, now, sentAt, (sid) => (usedSid = sid)) : await openHello(intro, m.ct, now, sentAt);
+        if (usedSid && store.usedCodeShare) await store.usedCodeShare(intro.nonce, usedSid);
         if (pending && !knownNonces.has(pending.theirNonce)) {
           knownNonces.add(pending.theirNonce);
           await store.put(pending);
@@ -341,7 +342,7 @@ const CODE_AAD = 'drawbridge-code';
 const CODE_HELLO = '_';
 const CODE_HELLO_VERSION = 3;
 /** The code works for 2 minutes; allow a little for clocks and a slow send. */
-const CODE_GRACE_MS = 5 * 60 * 1000;
+export const CODE_GRACE_MS = 5 * 60 * 1000;
 
 function randomSixDigits(): string {
   const buf = new Uint32Array(1);
@@ -352,6 +353,8 @@ function randomSixDigits(): string {
 }
 
 /** What CPace is bound to: the intro's nonce, key and mailbox. A relay that swaps any of them breaks the key. */
+/** Loaded on first use, so the curve library stays out of the first download. */
+const cpaceMaths = () => import('./cpace');
 const cpaceContext = (i: { nonce: string; publicKey: string; mailboxId: string }) => `drawbridge-code-v1|${i.nonce}|${i.publicKey}|${i.mailboxId}`;
 
 /** What B learns from a six-digit code: where to send a request, and A's half of CPace. No card. */
@@ -377,7 +380,7 @@ export async function createSixDigitCode(
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = randomSixDigits();
     const sid = newSid();
-    const mine = cpaceStart(code, sid, cpaceContext({ nonce: intro.nonce, publicKey: intro.publicKey, mailboxId: intro.mailboxId }));
+    const mine = (await cpaceMaths()).cpaceStart(code, sid, cpaceContext({ nonce: intro.nonce, publicKey: intro.publicKey, mailboxId: intro.mailboxId }));
     const slot = { t: 'code', v: 2, sid, Y: mine.Y, n: intro.nonce, k: intro.publicKey, b: intro.mailboxId, x: intro.expiresAt };
     // Sealed with a key from the code only to keep it from casual view; nothing in it is personal or secret.
     const ct = await seal(await codeKey(code), slot, CODE_AAD);
@@ -385,7 +388,7 @@ export async function createSixDigitCode(
       const made = await t.createCode(code, ct);
       return { code, ...made, share: { sid, y: mine.y, Y: mine.Y, expiresAt: made.expiresAt } };
     } catch (e) {
-      if ((e as Error).message !== 'taken') throw e;
+      if (!(e instanceof RelayError && e.problem === 'taken')) throw e;
     }
   }
   throw new Error('busy');
@@ -398,7 +401,7 @@ export async function redeemSixDigitCode(t: Transport, code: string, now = Date.
   if (!ct) return null;
   const m = (await open(await codeKey(code), ct, CODE_AAD)) as Record<string, unknown> | null;
   if (!m || m.t !== 'code' || m.v !== 2) return null;
-  if (typeof m.sid !== 'string' || !/^[A-Za-z0-9_-]{22}$/.test(m.sid) || !isElementText(m.Y)) return null;
+  if (typeof m.sid !== 'string' || !RANDOM_ID.test(m.sid) || !isElementText(m.Y)) return null;
   if (typeof m.n !== 'string' || !ID.test(m.n) || !isPublicKeyText(m.k) || typeof m.b !== 'string' || !ADDRESS.test(m.b)) return null;
   if (typeof m.x !== 'number' || !Number.isFinite(m.x) || m.x < now) return null;
   return { code, sid: m.sid, Y: m.Y, nonce: m.n, publicKey: m.k, mailboxId: m.b, expiresAt: m.x };
@@ -409,6 +412,7 @@ export async function redeemSixDigitCode(t: Transport, code: string, now = Date.
  * have their card yet: it arrives with their yes, so the connection shows the code until then.
  */
 export async function sendCodeRequest(t: Transport, home: Home, slot: CodeSlot, me: SharedProfile, now = Date.now()): Promise<Connection> {
+  const { cpaceStart, cpaceFinish } = await cpaceMaths();
   const mineCpace = cpaceStart(slot.code, slot.sid, cpaceContext(slot));
   const isk = cpaceFinish(mineCpace, slot.Y, slot.sid, slot.Y, mineCpace.Y);
   const nonce = randomId();
@@ -435,16 +439,17 @@ export async function sendCodeRequest(t: Transport, home: Home, slot: CodeSlot, 
 }
 
 /** A: open a hello sent with one of this intro's six-digit codes. Null if it isn't one, or doesn't open. */
-export async function openCodeHello(intro: Intro, ct: string, now = Date.now(), sentAt = now): Promise<Connection | null> {
+export async function openCodeHello(intro: Intro, ct: string, now = Date.now(), sentAt = now, used?: (sid: string) => void): Promise<Connection | null> {
   if (!hasKeys(intro) || !ct.startsWith(CODE_HELLO) || !intro.codeShares?.length) return null;
   const theirY = ct.slice(1, 1 + ELEMENT_CHARS);
   if (!isElementText(theirY)) return null;
   const body = ct.slice(1 + ELEMENT_CHARS);
+  const { cpaceFinish } = await cpaceMaths();
   for (const share of intro.codeShares) {
     if (sentAt > share.expiresAt + CODE_GRACE_MS) continue;
     let isk: string;
     try {
-      isk = cpaceFinish(share as CpaceShare, theirY, share.sid, share.Y, theirY);
+      isk = cpaceFinish(share, theirY, share.sid, share.Y, theirY);
     } catch {
       return null; // not a valid element: junk
     }
@@ -457,6 +462,7 @@ export async function openCodeHello(intro: Intro, ct: string, now = Date.now(), 
       return null;
     }
     if (theirs.mode !== 'r' || !theirs.mailboxId || theirs.nonce === intro.nonce || theirs.mailboxId === intro.mailboxId) return null;
+    used?.(share.sid);
     return {
       id: randomId(),
       profile: theirs.profile,

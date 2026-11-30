@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { encodeCode } from '../connect/payload';
 import { newPairKey } from '../connect/pairing';
 import { resolveTag } from '../model/tags';
 import type { Connection, Intro, SharedProfile } from '../model/types';
@@ -28,6 +27,8 @@ class Device implements SyncStore {
   saved = new Map<string, Connection>();
   introList: Intro[] = [];
   pendingAcks: string[] = [];
+  declinedList: string[] = [];
+  usedShares: string[] = [];
   onPairMessage?: SyncStore['onPairMessage'];
   private constructor(
     readonly me: SharedProfile,
@@ -50,6 +51,12 @@ class Device implements SyncStore {
   }
   async setAcks(ids: string[]) {
     this.pendingAcks = ids;
+  }
+  async declined() {
+    return this.declinedList;
+  }
+  async usedCodeShare(_nonce: string, sid: string) {
+    this.usedShares.push(sid);
   }
   only() {
     const all = [...this.saved.values()];
@@ -325,7 +332,7 @@ describe('six-digit codes', () => {
     expect(b.only().sharedSecret).toBe(a.only().sharedSecret);
   });
 
-  it('knowing the code is not enough to open the request (the relay could guess the code; it still can’t read it)', async () => {
+  it('knowing the code is not enough to open the request without taking part in the exchange', async () => {
     const relay = new SimulatedTransport();
     const a = await Device.make(ana);
     const b = await Device.make(sam);
@@ -341,6 +348,16 @@ describe('six-digit codes', () => {
     expect(await openCodeHello(intro, msgs[0]!.ct)).not.toBeNull();
   });
 
+  it('a code’s secret is reported as used once its request opens', async () => {
+    const relay = new SimulatedTransport();
+    const a = await Device.make(ana);
+    const b = await Device.make(sam);
+    const { code } = await codeFrom(a, relay);
+    await sendCodeRequest(relay, b.home, (await redeemSixDigitCode(relay, code))!, b.me);
+    await a.sync(relay);
+    expect(a.usedShares).toEqual([a.introList[0]!.codeShares![0]!.sid]);
+  });
+
   it('a relay that swaps the key or mailbox behind a code breaks the request instead of reading it', async () => {
     const relay = new SimulatedTransport();
     const a = await Device.make(ana);
@@ -351,5 +368,24 @@ describe('six-digit codes', () => {
     await sendCodeRequest(relay, b.home, { ...slot!, publicKey: elsewhere.publicKey! }, b.me);
     const r = await a.sync(relay);
     expect(r.newRequests).toEqual([]);
+  });
+});
+
+describe('turned-down requests', () => {
+  it('a resent copy of a request that was turned down is cleared, not shown again', async () => {
+    const relay = new SimulatedTransport();
+    const a = await Device.make(ana);
+    const b = await Device.make(sam);
+    const intro = await a.showCode(relay);
+    await sendRequest(relay, b.home, introPayload(a.me, intro), b.me);
+    const sent = (await a.waiting(relay))[splitAddress(intro.mailboxId).box]![0]!.ct;
+    expect((await a.sync(relay)).newRequests).toHaveLength(1);
+    // A says no: the connection is deleted here and its nonce remembered.
+    a.declinedList.push(a.only().theirNonce!);
+    a.saved.clear();
+    // The relay sends the same request again: it stays gone.
+    await relay.send(intro.mailboxId, sent, 60);
+    expect((await a.sync(relay)).newRequests).toHaveLength(0);
+    expect(a.saved.size).toBe(0);
   });
 });

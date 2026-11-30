@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { randomId } from '../model/ids';
 import { cleanText, LIMITS } from '../model/text';
 import type { Connection, FollowUp, Note } from '../model/types';

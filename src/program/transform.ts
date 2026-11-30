@@ -13,11 +13,6 @@ const MAX_ROOM = 120;
 const MAX_PAPERS = 12;
 const MAX_DURATION_MS = 12 * 60 * 60 * 1000;
 
-export interface FeedPaper {
-  title: string;
-  url: string;
-}
-
 export interface FeedProgram extends Program {
   edition: string;
   revision: number;
@@ -186,7 +181,8 @@ export function transformFeed(raw: unknown, edition: string, revision: number): 
   }
   for (const x of arr(feed.events)) {
     const o = obj(x);
-    if (!o || sessions.length >= MAX_SESSIONS) continue;
+    if (sessions.length >= MAX_SESSIONS) break;
+    if (!o) continue;
     add(o, 'event', int(o.startDate), int(o.endDate));
   }
 

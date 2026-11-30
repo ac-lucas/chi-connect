@@ -4,7 +4,7 @@
 //  - keep the last program on the device so the app works offline.
 // Only the newest edition is ever polled. Until it's published (April 2027), last year's program is shown as a
 // preview; that edition is frozen, so it's fetched once and never asked about again.
-import { readCapped, readTextCapped, timeoutSignal } from '../util/stream';
+import { readBytesCapped, readTextCapped, timeoutSignal } from '../util/stream';
 import { transformFeed, type FeedProgram } from './transform';
 
 export const FEED_BASE = 'https://chidigitalexperience.org/data';
@@ -28,13 +28,6 @@ type Fetch = typeof fetch;
 type Edition = { edition: string; revision: number };
 
 const readJson = async (res: Response, max: number): Promise<unknown> => JSON.parse(await readTextCapped(res, max));
-
-/** Read a response body as bytes, capped at `max` (checks Content-Length first). */
-async function readBytes(res: Response, max: number): Promise<Uint8Array> {
-  if (Number(res.headers.get('Content-Length') ?? '0') > max) throw new Error('too-large');
-  if (!res.body) return new Uint8Array(await res.arrayBuffer());
-  return readCapped(res.body, max);
-}
 
 const parseHere = (bytes: Uint8Array, edition: string, revision: number) =>
   transformFeed(JSON.parse(new TextDecoder().decode(bytes)), edition, revision);
@@ -116,7 +109,7 @@ async function download(edition: string, revision: number, url: unknown, fetchIm
   }
   if (!res.ok) return { program: null, checked: true };
   try {
-    const program = await parseProgram(await readBytes(res, MAX_FEED_BYTES), edition, revision);
+    const program = await parseProgram(await readBytesCapped(res, MAX_FEED_BYTES), edition, revision);
     return program.sessions.length ? { program, checked: true } : { program: null, checked: true, unusable: { edition, revision } };
   } catch {
     return { program: null, checked: true, unusable: { edition, revision } }; // too big or not a program

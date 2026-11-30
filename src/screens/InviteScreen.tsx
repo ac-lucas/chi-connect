@@ -13,7 +13,7 @@ import { useScreenHeading } from '../ui/useScreenHeading';
 import { useLive } from '../ui/useLive';
 import { SpotPicker } from './SpotPicker';
 import { DoodlePad, promptText } from './DoodleCard';
-import { encodeDoodle, pickPrompt, rememberPrompt, skipDoodle } from '../schedule/doodle';
+import { pickPrompt, rememberPrompt, skippedDoodle } from '../schedule/doodle';
 
 export interface InviteDraft {
   /** Kinds offered: break kinds for a gap, side-by-side kinds for a session. */
@@ -43,6 +43,9 @@ interface Props {
 const ARRIVE_EARLY_MS = 5 * 60_000;
 /** An invite starts at least this far from now, so it reaches people before it begins. */
 const MIN_LEAD_MS = 2 * 60_000;
+
+/** Read out as each person's yes comes in (a simulated one arrives after a moment). */
+const saidYes = (who: { profile: { displayName: string } }) => announce(`${who.profile.displayName} said yes.`);
 
 export function InviteScreen({ me, draft, relay, onSent, onCancel }: Props) {
   const heading = useScreenHeading<HTMLHeadingElement>();
@@ -133,7 +136,7 @@ export function InviteScreen({ me, draft, relay, onSent, onCancel }: Props) {
     const recipients = people.filter((p) => chosen.has(p.id));
     try {
       if (draft.addTo) {
-        const added = await addPeopleToInvite(relay, draft.addTo, recipients, (who) => announce(`${who.profile.displayName} said yes.`));
+        const added = await addPeopleToInvite(relay, draft.addTo, recipients, saidYes);
         if (!added) {
           setProblem('That meetup has been called off.');
           return;
@@ -157,9 +160,9 @@ export function InviteScreen({ me, draft, relay, onSent, onCancel }: Props) {
           sessionId: draft.sessionId,
           sessionTitle: draft.sessionTitle,
           prompt,
-          doodle: doodle ?? encodeDoodle(skipDoodle()), // skipped: a generated one, so they still have something to hold up
+          doodle: doodle ?? skippedDoodle(), // skipped: a picked one, so they still have something to hold up
         },
-        (who) => announce(`${who.profile.displayName} said yes.`),
+        saidYes,
       );
       void setSetting('usedPrompts', rememberPrompt(used.current, prompt)).catch(() => {});
       if (result.failed.length) return partly(result);
@@ -181,7 +184,7 @@ export function InviteScreen({ me, draft, relay, onSent, onCancel }: Props) {
     if (!made) return;
     setSending(true);
     try {
-      const failed = await deliverInvite(relay, made.invite, made.failed, (who) => announce(`${who.profile.displayName} said yes.`));
+      const failed = await deliverInvite(relay, made.invite, made.failed, saidYes);
       if (failed.length) return partly({ invite: made.invite, failed });
       announce('Sent to everyone now.');
       onSent(made.invite.id);

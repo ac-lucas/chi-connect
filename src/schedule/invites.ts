@@ -4,7 +4,7 @@ import { DEMO_NEVER_ANSWERS } from '../data/demo';
 import { randomId } from '../model/ids';
 import type { Connection, Invite, InviteKind, MeetingSpot, ScheduleItem } from '../model/types';
 import type { WireInvite } from '../relay/invites';
-import { encodeDoodle, generateDoodle, pickPrompt, skipDoodle } from './doodle';
+import { pickPrompt, skippedDoodle } from './doodle';
 import { sendPairMessage, type PairMessage } from '../relay/protocol';
 import type { Transport } from '../relay/transport';
 /** Invites wait (quietly, only you see it) during a Recharge block, and at no other time. */
@@ -163,7 +163,7 @@ async function simulatedYes(inviteId: string, who: Connection) {
   const inv = await getInvite(inviteId);
   if (!inv || inv.status === 'canceled' || inv.acceptedIds.includes(who.id)) return;
   // Demo people "skip drawing", so they get a picked one (the app says so on the card).
-  const guestDoodles = { ...inv.guestDoodles, [who.id]: encodeDoodle(skipDoodle()) };
+  const guestDoodles = { ...inv.guestDoodles, [who.id]: skippedDoodle() };
   await putInvite({ ...inv, acceptedIds: [...inv.acceptedIds, who.id], guestDoodles, simulated: true }); // open screens update by themselves
 }
 
@@ -234,7 +234,7 @@ export async function handleInviteMessage(c: Connection, msg: Exclude<PairMessag
  * Say yes: it goes into the day with the place filled in, and the sender is told, with my doodle (drawn, or a
  * generated one if I skipped) so they can hold it up for me to find.
  */
-export async function acceptInvite(relay: Transport | null, inv: Invite, myDoodle: string = encodeDoodle(skipDoodle())): Promise<void> {
+export async function acceptInvite(relay: Transport | null, inv: Invite, myDoodle: string = skippedDoodle()): Promise<void> {
   if (!inv.simulated) {
     const c = inv.fromConnectionId ? await getConnection(inv.fromConnectionId) : null;
     if (!c) throw new Error('no-connection');
@@ -298,9 +298,9 @@ export async function simulateIncoming(from: Connection, n: NewInvite, now = Dat
     note: n.note,
     programSessionId: n.sessionId,
     sessionTitle: n.sessionTitle,
-    // The demo person "drew" theirs: a generated doodle.
+    // The demo person "drew" theirs: a picked drawing.
     prompt: n.prompt ?? pickPrompt(),
-    doodle: n.doodle ?? encodeDoodle(skipDoodle()),
+    doodle: n.doodle ?? skippedDoodle(),
     createdAt: now,
     expiresAt: n.start,
     receivedAt: now,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openerFor, personOpeners, talkOpeners, pickLine } from '../data/icebreakers';
+import { personOpeners, talkOpeners, pickLine } from '../data/icebreakers';
 import type { ScheduleItem } from '../model/types';
 import type { Program, ProgramSession } from '../program/types';
 import { findClashes, freeGaps, inSomething, pickWildcard, recentlyEnded, topicLine } from './suggest';
@@ -95,11 +95,6 @@ describe('conversation starters', () => {
     ]);
     expect(personOpeners({ shared: [], theirs: [], bothSessions: [], key: 'x' })).toHaveLength(1);
   });
-  it('picks a steady line per meetup kind', () => {
-    expect(openerFor('meal', 'a')).toBe(openerFor('meal', 'a'));
-    expect(openerFor('sit-together', 'a')).toBeTruthy();
-  });
-
   it('opens with a community tag you share, and never treats one as a topic', () => {
     const lines = personOpeners({ shared: [], theirs: ['Haptics'], bothSessions: [], key: 'x', community: ['solo'] });
     expect(lines[0]).toBe('You’re both here solo. Want to grab lunch?');

@@ -36,9 +36,14 @@ export async function readCapped(stream: ReadableStream<Uint8Array>, max: number
   return out;
 }
 
+/** Read a response body as bytes, capped at `max` bytes (checks Content-Length first). */
+export async function readBytesCapped(res: Response, max: number): Promise<Uint8Array> {
+  if (Number(res.headers.get('Content-Length') ?? '0') > max) throw new Error('too-large');
+  if (!res.body) return new Uint8Array(await res.arrayBuffer());
+  return readCapped(res.body, max);
+}
+
 /** Read a response body as text, capped at `max` bytes (checks Content-Length first). */
 export async function readTextCapped(res: Response, max: number): Promise<string> {
-  if (Number(res.headers.get('Content-Length') ?? '0') > max) throw new Error('too-large');
-  if (!res.body) return res.text();
-  return new TextDecoder().decode(await readCapped(res.body, max));
+  return new TextDecoder().decode(await readBytesCapped(res, max));
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { randomId } from '../model/ids';
 import { matchDrawing } from '../schedule/doodle';
-import { helloSecret, importPublicKey, matchSeed, matchWord, newPairKey, pairSecret, PUBLIC_KEY_CHARS, type PairKey, type PairSide } from './pairing';
+import { helloSecret, importPublicKey, matchSeed, newPairKey, pairSecret, PUBLIC_KEY_CHARS, type PairKey, type PairSide } from './pairing';
 
 async function side(): Promise<{ key: PairKey; pub: PairSide }> {
   const key = await newPairKey();
@@ -9,10 +9,10 @@ async function side(): Promise<{ key: PairKey; pub: PairSide }> {
 }
 
 describe('pairing', () => {
-  it('gives both phones the same match word and secret, whichever order', async () => {
+  it('gives both phones the same match seed and secret, whichever order', async () => {
     const a = await side();
     const b = await side();
-    expect(await matchWord(a.pub, b.pub)).toEqual(await matchWord(b.pub, a.pub));
+    expect(matchSeed(a.pub, b.pub)).toBe(matchSeed(b.pub, a.pub));
     expect(await pairSecret(a.key.privateKey, a.pub, b.pub)).toBe(await pairSecret(b.key.privateKey, b.pub, a.pub));
   });
 
@@ -32,13 +32,11 @@ describe('pairing', () => {
     expect(await pairSecret(a.key.privateKey, a.pub, { ...b.pub, nonce: randomId() })).not.toBe(real);
   });
 
-  it('changes the match word if someone swaps in their own key', async () => {
-    // The word is 6 bits (8 colors x 8 shapes), so any single swap keeps it 1 time in 64 by chance.
-    // Check that swapped keys spread across many words.
+  it('changes the match drawing if someone swaps in their own key', async () => {
     const a = await side();
     const b = await side();
     const words = new Set<string>();
-    for (let i = 0; i < 20; i++) words.add((await matchWord(a.pub, { ...b.pub, publicKey: (await newPairKey()).publicKey })).text);
+    for (let i = 0; i < 20; i++) words.add(matchDrawing(matchSeed(a.pub, { ...b.pub, publicKey: (await newPairKey()).publicKey })).word);
     expect(words.size).toBeGreaterThan(5);
   });
 
@@ -67,11 +65,5 @@ describe('pairing', () => {
     expect(mine).toEqual(matchDrawing(matchSeed(b.pub, a.pub)));
     expect(mine.word).toMatch(/^\w+: [a-z]+(, [a-z]+)*( and [a-z]+)?$/);
     expect(matchSeed(a.pub, { ...b.pub, publicKey: (await newPairKey()).publicKey })).not.toBe(matchSeed(a.pub, b.pub));
-  });
-
-  it('builds readable words', async () => {
-    const w = await matchWord((await side()).pub, (await side()).pub);
-    expect(w.text).toBe(`${w.color} ${w.shape}`);
-    expect(w.glyph.length).toBeGreaterThan(0);
   });
 });

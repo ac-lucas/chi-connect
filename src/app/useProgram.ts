@@ -6,7 +6,7 @@ import { PROGRAM_CREDIT } from '../program/transform';
 import { isOver } from '../program/preview';
 import { resolveProgram, startOfDay } from '../program/program';
 import type { Program } from '../program/types';
-import { getPreviewAnchor, getSetting, removeProgramSessions, setSetting, syncSavedSessions } from '../storage/db';
+import { getPreviewAnchor, getSetting, removeProgramSessions, setSetting, setSettingQuietly, syncSavedSessions } from '../storage/db';
 import { announce } from '../ui/announce';
 
 /** The program to show (null until one is on the device), and whether a first download failed. */
@@ -49,7 +49,7 @@ export function useProgram(): { program: Program | null; failed: boolean } {
         const r = await checkFeed(held, (await getSetting('feedCheckedAt')) ?? 0, {
           skip: await getSetting('feedUnusable'),
         });
-        if (r.checked) await setSetting('feedCheckedAt', Date.now());
+        if (r.checked) await setSettingQuietly('feedCheckedAt', Date.now()); // no screen shows it: don't reload them all
         if (r.unusable) await setSetting('feedUnusable', r.unusable);
         if (!r.program && !held && r.checked) setProgramFailed(true); // first download didn't work: say so
         if (r.program && r.program.sessions.length) {

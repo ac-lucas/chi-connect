@@ -1,4 +1,5 @@
 import { readTextCapped, timeoutSignal } from '../util/stream';
+import { RANDOM_ID } from '../model/ids';
 import { ADDRESS, splitAddress, type Home } from './address';
 import { homeIdFor } from './crypto';
 
@@ -28,6 +29,10 @@ export class RelayError extends Error {
   }
 }
 
+/** What to tell someone when a relay call fails: offline, or a general try-again. */
+export const relayProblemText = (e: unknown): string =>
+  e instanceof RelayError && e.problem === 'offline' ? 'You seem to be offline. Try again when you have a connection.' : 'That didn’t go through. Try again in a moment.';
+
 export interface Transport {
   readonly kind: 'relay' | 'simulated';
   /** Start taking mail in these mailboxes (box IDs in this home). */
@@ -42,12 +47,10 @@ export interface Transport {
   redeemCode(code: string): Promise<string | null>;
 }
 
-export { timeoutSignal } from '../util/stream';
-
 const TIMEOUT_MS = 10_000;
 /** Largest relay reply we read. The relay caps a sync reply at 512 KB of ciphertext. */
 const MAX_REPLY_BYTES = 1024 * 1024;
-const ID = /^[A-Za-z0-9_-]{22}$/;
+const ID = RANDOM_ID;
 const CT = /^[A-Za-z0-9_-]{1,16384}$/;
 
 /**
@@ -75,7 +78,8 @@ export class RelayTransport implements Transport {
   readonly kind = 'relay' as const;
   constructor(private base: string) {}
 
-  private async post<T>(path: string, body: unknown): Promise<{ status: number; data: T }> {
+  /** POST and read the reply. The status is checked first, so an error page that isn't JSON still maps right. */
+  private async post(path: string, body: unknown): Promise<{ status: number; data: Record<string, unknown> }> {
     let res: Response;
     try {
       res = await fetch(new URL(path, this.base), {
@@ -91,14 +95,16 @@ export class RelayTransport implements Transport {
     } catch {
       throw new RelayError('offline');
     }
-    let data: T;
+    if (res.status === 429) throw new RelayError('slow-down');
+    if (res.status >= 500) throw new RelayError('server');
+    let parsed: unknown;
     try {
-      data = JSON.parse(await readTextCapped(res, MAX_REPLY_BYTES)) as T;
+      parsed = JSON.parse(await readTextCapped(res, MAX_REPLY_BYTES));
     } catch {
       throw new RelayError('server');
     }
-    if (res.status === 429) throw new RelayError('slow-down');
-    if (res.status >= 500) throw new RelayError('server');
+    // Anything but an object (null, a list, a number) is treated as an empty reply; callers check each field.
+    const data = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
     return { status: res.status, data };
   }
 
@@ -107,9 +113,9 @@ export class RelayTransport implements Transport {
     if (r.status !== 200) throw new RelayError('rejected');
   }
   async sync(home: Home, req: { keep: string[]; ack: string[] }) {
-    const r = await this.post<{ messages?: unknown; more?: unknown }>(`/v2/homes/${home.id}/sync`, { token: home.token, keep: req.keep, ack: req.ack });
+    const r = await this.post(`/v2/homes/${home.id}/sync`, { token: home.token, keep: req.keep, ack: req.ack });
     if (r.status !== 200) throw new RelayError('rejected');
-    return { messages: cleanInbox(r.data?.messages), more: r.data?.more === true };
+    return { messages: cleanInbox(r.data.messages), more: r.data.more === true };
   }
   async send(address: string, ct: string, ttl: number) {
     if (!ADDRESS.test(address)) throw new RelayError('rejected');
@@ -118,16 +124,18 @@ export class RelayTransport implements Transport {
     if (r.status !== 201) throw new RelayError('rejected');
   }
   async createCode(code: string, ct: string) {
-    const r = await this.post<{ expiresAt?: number }>('/v2/codes', { code, ct });
+    const r = await this.post('/v2/codes', { code, ct });
     if (r.status === 409) throw new RelayError('taken');
-    if (r.status !== 201 || typeof r.data.expiresAt !== 'number') throw new RelayError('rejected');
-    return { expiresAt: r.data.expiresAt };
+    const expiresAt = r.data.expiresAt;
+    if (r.status !== 201 || typeof expiresAt !== 'number' || !Number.isFinite(expiresAt)) throw new RelayError('rejected');
+    return { expiresAt };
   }
   async redeemCode(code: string) {
-    const r = await this.post<{ ct?: string }>('/v2/codes/redeem', { code });
+    const r = await this.post('/v2/codes/redeem', { code });
     if (r.status === 404) return null;
-    if (r.status !== 200 || typeof r.data.ct !== 'string') throw new RelayError('rejected');
-    return r.data.ct;
+    const ct = r.data.ct;
+    if (r.status !== 200 || typeof ct !== 'string') throw new RelayError('rejected');
+    return ct;
   }
 }
 
