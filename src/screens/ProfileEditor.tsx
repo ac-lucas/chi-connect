@@ -75,7 +75,7 @@ export function ProfileEditor({ initial, mode, onSave, onCancel, reason }: Props
           {mode === 'create' ? 'Hi. Let’s set you up.' : 'Edit your profile'}
         </h2>
         {mode === 'create' && reason && <p class="lede">{reason}</p>}
-        {mode === 'create' && <p class={reason ? undefined : 'lede'}>Only your name is required. It stays on this phone, and you choose what people see.</p>}
+        {mode === 'create' && <p class={reason ? undefined : 'lede'}>Only your name is required.</p>}
       </div>
 
       <div class="field">
@@ -181,7 +181,7 @@ export function ProfileEditor({ initial, mode, onSave, onCancel, reason }: Props
 
       <section aria-labelledby="preview-heading" class="stack">
         <h3 id="preview-heading">What people see when you connect</h3>
-        <ProfileCard profile={preview} />
+        <ProfileCard profile={preview} compact />
       </section>
 
       {saveFailed && (

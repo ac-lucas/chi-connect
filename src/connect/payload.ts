@@ -7,7 +7,7 @@
 // Everything decoded here is untrusted: size-limited, strictly parsed, and cleaned field by field.
 
 import { RANDOM_ID } from '../model/ids';
-import { knownTagById, resolveTag } from '../model/tags';
+import { capTags, knownTagById, resolveTag } from '../model/tags';
 import { cleanText, cleanUrl, graphemes, LIMITS } from '../model/text';
 import type { SharedProfile, Tag } from '../model/types';
 import { fromBase64Url, toBase64Url } from './base64url';
@@ -278,14 +278,14 @@ export function profileFromWire(v: unknown): SharedProfile | null {
   if (Array.isArray(p.t)) {
     const tags: Tag[] = [];
     const seen = new Set<string>();
-    for (const t of p.t.slice(0, LIMITS.tags)) {
+    for (const t of p.t.slice(0, LIMITS.allTags * 2)) {
       const tag = str(t) ? tagFromWire(t) : null;
       if (tag && !seen.has(tag.key)) {
         seen.add(tag.key);
         tags.push(tag);
       }
     }
-    if (tags.length) profile.tags = tags;
+    if (tags.length) profile.tags = capTags(tags);
   }
   return profile;
 }

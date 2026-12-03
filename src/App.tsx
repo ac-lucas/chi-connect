@@ -96,6 +96,8 @@ export function App() {
   const [resumeYes, setResumeYes] = useState<string | null>(null);
   /** The intro slides: shown on a first open with no profile, and from the You tab. */
   const [intro, setIntro] = useState(false);
+  /** Opened from You ("How Drawbridge works"): closing it goes back there, not to Today. */
+  const introFromMe = useRef(false);
   /** From People's empty state: open Today's Open to meet for the session on now or next. */
   const [openToMeetNext, setOpenToMeetNext] = useState(false);
   function closeIntro() {
@@ -229,11 +231,12 @@ export function App() {
         hasProfile={!!profile}
         onExplore={() => {
           closeIntro();
-          goTab('today');
+          goTab(introFromMe.current ? 'me' : 'today');
+          introFromMe.current = false;
         }}
         onMakeProfile={() => {
           closeIntro();
-          setScreen({ kind: 'setup', reason: 'This is what people see when you connect. Change it any time.' });
+          setScreen({ kind: 'setup', reason: '' });
         }}
       />
     );
@@ -264,7 +267,7 @@ export function App() {
       <div class="card stack">
         <h2>{tab === 'people' ? 'Your people' : 'You'}</h2>
         <p class="lede">{tab === 'people' ? 'Set up your profile to connect with people.' : 'Set up your profile when you’re ready.'}</p>
-        <p>Only your name is required. It stays on this phone, and you choose what people see.</p>
+        <p>Only your name is required.</p>
         <div class="actions">
           <button type="button" class="button" onClick={() => withProfile('People see your name when you connect.', () => setScreen({ kind: 'tabs' }))}>
             Set up your profile
@@ -347,11 +350,11 @@ export function App() {
           setHighlight(id);
           goTab('today');
         }}
-        onCancel={() => goTab('today')}
+        onCancel={() => backFrom('today')}
       />
     );
   } else if (screen.kind === 'sessions' && program) {
-    body = <AddSessionsScreen program={program} initialDay={screen.day} onDone={() => goTab('today')} />;
+    body = <AddSessionsScreen program={program} initialDay={screen.day} onDone={() => backFrom('today')} />;
   } else if (tab === 'today') {
     body = program ? (
       <TodayScreen
@@ -377,8 +380,14 @@ export function App() {
         highlight={highlight}
         onHighlightShown={() => setHighlight(null)}
         onRecap={() => setScreen({ kind: 'recap' })}
-        onAddSessions={(day) => setScreen({ kind: 'sessions', day })}
-        onInvite={(draft) => withProfile('People you invite see your name.', () => setScreen({ kind: 'invite', draft }))}
+        onAddSessions={(day) => {
+          todayScroll.current = window.scrollY;
+          setScreen({ kind: 'sessions', day });
+        }}
+        onInvite={(draft) => {
+          todayScroll.current = window.scrollY;
+          withProfile('People you invite see your name.', () => setScreen({ kind: 'invite', draft }));
+        }}
       />
     ) : (
       programFailed ? (
@@ -408,6 +417,7 @@ export function App() {
       <MeScreen
         profile={profile}
         onIntro={() => {
+          introFromMe.current = true;
           setIntro(true);
           window.scrollTo(0, 0);
         }}
@@ -435,7 +445,7 @@ export function App() {
       <header class="app-header">
         <h1 class="app-name">Drawbridge</h1>
       </header>
-      <main id="main" tabIndex={-1}>
+      <main id="main" tabIndex={-1} class={showTabs ? undefined : 'no-tabs'}>
         <Suspense fallback={<p class="muted">Loading…</p>}>{body}</Suspense>
       </main>
       {showTabs && (

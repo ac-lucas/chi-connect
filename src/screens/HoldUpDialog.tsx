@@ -1,5 +1,4 @@
 import type { ComponentChildren } from 'preact';
-import { Truss } from '../ui/Truss';
 import { createPortal } from 'preact/compat';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
@@ -140,7 +139,6 @@ export function HoldUpDialog({
           Done
         </button>
       </div>
-      <Truss class="findme-truss" />
       <p class="findme-brand">Drawbridge</p>
     </div>,
     document.body,

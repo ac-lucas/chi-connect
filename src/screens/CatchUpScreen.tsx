@@ -1,4 +1,5 @@
 import { dayLabel } from '../program/program';
+import { CloseButton } from '../ui/CloseButton';
 import { deleteCatchUp, listCatchUp } from '../storage/db';
 import { announce } from '../ui/announce';
 import { keepingFocus } from '../ui/focus';
@@ -12,11 +13,7 @@ export function CatchUpScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <section class="stack" aria-labelledby="catchup-heading">
-      <div class="actions">
-        <button type="button" class="button quiet" onClick={onBack}>
-          <span aria-hidden="true">←</span> <span class="visually-hidden">Back to </span>You
-        </button>
-      </div>
+      <CloseButton onClick={onBack} label="Close, back to You" />
       <div>
         <h2 id="catchup-heading" ref={heading} tabIndex={-1}>
           Catch up later

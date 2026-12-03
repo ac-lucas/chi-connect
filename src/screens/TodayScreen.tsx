@@ -18,16 +18,17 @@ import { useClock } from '../ui/useClock';
 import { useScreenHeading } from '../ui/useScreenHeading';
 import type { InviteDraft } from './InviteScreen';
 import { InvitesPanel, SimulateInvite, simulateFrom } from './InvitesPanel';
-import { ProgramNote } from './ProgramNote';
+import { BridgeSilhouette } from '../ui/BridgeSilhouette';
 import { OpenToMeetView } from './OpenToMeet';
-import { DoodleBadge, MeetupDoodleView, myDoodleOf } from './DoodleCard';
+import { HoldUpThumbButton, MeetupDoodleView } from './DoodleCard';
 import { SuggestionsPanel } from './SuggestionsPanel';
 import { DayRow } from './today/DayRow';
 import { EnergyPicker } from './today/EnergyPicker';
 import { HeadsUpCard } from './today/HeadsUpCard';
 import { ProtectForm } from './today/ProtectForm';
-import { rowStart, buildRows, isOnMeetup, meetupContext, meetupOf, PROTECT_LABELS, rowKey, type InviteRow } from './today/rows';
+import { rowEnd, rowStart, buildRows, isOnMeetup, meetupContext, meetupOf, PROTECT_LABELS, rowKey, type InviteRow } from './today/rows';
 import { useTodayData } from './today/useTodayData';
+import { SwipeHint } from './today/SwipeHint';
 
 interface Props {
   name: string;
@@ -62,7 +63,7 @@ const TIDY_EVERY_MS = 3 * 60_000;
 export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, relay, myTopics, onAddSessions, onInvite, day: shownDay, onDayChange, highlight, onHighlightShown, onRecap, needsProfile, onYesNeedsProfile, resumeYes, onResumed, onConnect }: Props) {
   const heading = useScreenHeading<HTMLHeadingElement>();
   const now = useClock(30_000);
-  const { items, energyDays, skipped, invites, incoming, connections, hiddenPrompts } = useTodayData(Math.floor(now / TIDY_EVERY_MS));
+  const { items, energyDays, skipped, invites, incoming, connections, hiddenPrompts, paused } = useTodayData(Math.floor(now / TIDY_EVERY_MS));
 
   const days = useMemo(() => programDays(program), [program]);
   const today = startOfDay(now);
@@ -75,10 +76,12 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
   const setDay = (d: number) => onDayChange(d);
 
   const [protecting, setProtecting] = useState(false);
-  const protectBtn = useRef<HTMLButtonElement>(null);
+  /** The + Add menu at the top: sessions, or protected time. */
+  const [adding, setAdding] = useState(false);
+  const addBtn = useRef<HTMLButtonElement>(null);
   const closeProtect = () => {
     setProtecting(false);
-    setTimeout(() => protectBtn.current?.focus(), 0); // back to the button that opened it
+    setTimeout(() => addBtn.current?.focus(), 0); // back to the button that opened it
   };
   const [shapeFor, setShapeFor] = useState<string | null>(null);
   const [openFor, setOpenFor] = useState<{ key: string; title: string } | null>(null);
@@ -229,6 +232,31 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
     else if (next.kind === 'break') setOpenFor({ key: `lunch:${dayKey(next.brk.start)}`, title: 'lunch' });
   }, [openToMeetNext]);
 
+  // One-time tip about swiping cards, on touch screens only (swiping is touch-only), pointing at the first card
+  // that's still to come.
+  const coachKey = useMemo(() => {
+    const r = rows.find((x) => x.kind === 'session' && x.item.end > now) ?? rows.find((x) => rowEnd(x) > now && x.kind !== 'protected');
+    return r ? rowKey(r) : null;
+  }, [rows, now]);
+  const [coaching, setCoaching] = useState(false);
+  useEffect(() => {
+    if (!coachKey || coaching || typeof matchMedia !== 'function' || !matchMedia('(pointer: coarse)').matches) return;
+    let gone = false;
+    const t = setTimeout(() => {
+      void getSetting('swipeHintSeen').then((seen) => {
+        if (!seen && !gone && !document.querySelector('.findme')) setCoaching(true);
+      });
+    }, 800);
+    return () => {
+      gone = true;
+      clearTimeout(t);
+    };
+  }, [coachKey]);
+  const endCoaching = () => {
+    setCoaching(false);
+    void setSetting('swipeHintSeen', true).catch(() => {});
+  };
+
   /** Where the now line goes: before the first row that hasn't started yet (today only; -1 elsewhere). */
   const nowAt = day === today ? (() => {
     const i = rows.findIndex((r) => rowStart(r) > now);
@@ -237,18 +265,79 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
 
   return (
     <section class="stack" aria-labelledby="today-heading">
-      {/* Title and date, with the day's energy as a pill beside them (it opens into the full choice below). */}
-      <div class="today-head">
-        <div>
-          <h2 id="today-heading" ref={heading} tabIndex={-1}>
-            {day === today ? 'Today' : dayLabel(day, 'long')}
-          </h2>
-          <p class="muted">{day === today ? dayLabel(day, 'long') : todayOver && day === dayAfter ? 'Today’s done. Here’s tomorrow.' : 'Planning ahead'}</p>
-        </div>
-        {upcoming && <EnergyPicker key={day} day={day} isToday={day === today} level={dayLevel} set={energySet} name={name} now={now} />}
+      {/* Decor: a bridge across the top of the day. */}
+      <BridgeSilhouette />
+      <div>
+        <h2 id="today-heading" ref={heading} tabIndex={-1}>
+          {day === today ? 'Today' : dayLabel(day, 'long')}
+        </h2>
+        <p class="muted">{day === today ? dayLabel(day, 'long') : 'Planning ahead'}</p>
       </div>
+      {/* Opened on tomorrow because today is over: say so plainly, with a way back. */}
+      {todayOver && day === dayAfter && days.includes(today) && (
+        <p class="change-note day-moved">
+          <span>Today’s plan is over, so here’s tomorrow.</span>{' '}
+          <button type="button" class="button quiet inline" onClick={() => setDay(today)}>
+            Back to today
+          </button>
+        </p>
+      )}
 
       {days.length > 1 && <DayPicker days={days} day={day} onPick={setDay} />}
+
+      {/* The day's energy and adding to it, always in the same row under the day picker. */}
+      <div class="today-tools">
+        {upcoming && <EnergyPicker key={day} day={day} isToday={day === today} level={dayLevel} set={energySet} name={name} now={now} />}
+        <button
+          type="button"
+          class="button secondary add-btn"
+          ref={addBtn}
+          aria-expanded={adding || protecting}
+          aria-controls="add-menu"
+          onClick={() => {
+            if (protecting) return closeProtect();
+            setAdding((a) => !a);
+          }}
+        >
+          <span aria-hidden="true">+</span> Add
+        </button>
+      </div>
+      {adding && !protecting && (
+        <div class="actions add-menu" id="add-menu" role="group" aria-label="Add to this day">
+          <button type="button" class="button secondary" onClick={() => { setAdding(false); onAddSessions(day); }}>
+            Sessions
+          </button>
+          <button type="button" class="button secondary" onClick={() => { setAdding(false); setProtecting(true); }}>
+            A break for yourself
+          </button>
+        </div>
+      )}
+      {protecting && (
+        <div id="add-menu">
+          <ProtectForm
+            day={day}
+            sessions={dayItems.filter((i) => i.type === 'session' || i.type === 'invite')}
+            onAdd={async (from, minutes) => {
+              await addProtected('recharge', from, minutes);
+              closeProtect();
+            }}
+            onCancel={closeProtect}
+          />
+        </div>
+      )}
+
+      {lastDay && (
+        <div class="card stack export-reminder">
+          <p>
+            <strong>Last day.</strong> Export your people and follow-ups before you go: this phone won’t keep them forever.
+          </p>
+          <div class="actions">
+            <button type="button" class="button secondary" onClick={onRecap}>
+              Your week and exports
+            </button>
+          </div>
+        </div>
+      )}
       {changeNote && (
         <p class="change-note" role="status">
           {changeNote}
@@ -261,12 +350,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
             {meetupNow.item.start > now ? `Starting at ${clock(meetupNow.item.start)}` : 'On now'}: <DemoText text={inviteTitle(meetupNow.invite, meetupNow.invite.acceptedIds.map(nameOf))} />
           </h3>
           <p>{meetupContext(meetupNow.item, meetupNow.invite)}</p>
-          <p class="shape-line">
-            <DoodleBadge inviteId={meetupNow.invite.id} doodle={myDoodleOf(meetupNow.invite)} text="Look for this" />
-          </p>
-          <button type="button" class="button big" onClick={() => setShapeFor(meetupNow.invite!.id)}>
-            Hold up their drawing
-          </button>
+          <HoldUpThumbButton inv={meetupNow.invite} label="Hold up their drawing" big onClick={() => setShapeFor(meetupNow.invite!.id)} />
           <div class="actions">
             <button type="button" class="button quiet" onClick={() => void hideShapePrompt(meetupNow.invite!.id)}>
               Hide
@@ -280,6 +364,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
         items={items}
         relay={relay}
         heldUntil={holding ? holding.end : null}
+        paused={paused}
         onAccepted={(start) => setDay(startOfDay(start))}
         needsProfile={needsProfile}
         onYesNeedsProfile={onYesNeedsProfile}
@@ -309,7 +394,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
         {sessionsToday === 0 && (
           <div class="card stack">
             <p class="lede">Wide open. Nice.</p>
-            <p>Add a few sessions and your breathers and lunch fill in around them.</p>
+            <p>Tap + Add for a few sessions, and your breathers and lunch fill in around them.</p>
           </div>
         )}
         {rows.length > 0 && (
@@ -336,6 +421,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
                 swiped={swipedRow?.key === rowKey(r) ? swipedRow.side : null}
                 onSwipe={(side) => setSwipedRow(side ? { key: rowKey(r), side } : null)}
                 highlighted={!!highlight && meetupOf(r)?.invite?.id === highlight}
+                coached={coaching && rowKey(r) === coachKey}
                 clashWith={
                   r.kind === 'protected' ? dayItems.find((i) => i.type === 'session' && overlaps(i, r.item))?.title : undefined
                 }
@@ -345,45 +431,9 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
             {nowAt === rows.length && <NowLine now={now} />}
           </ol>
         )}
-        {/* Adding to the day lives at the end of the day. */}
-        <div class="actions day-end">
-          <button type="button" class="button secondary" onClick={() => onAddSessions(day)}>
-            <span aria-hidden="true">+</span> Add sessions
-          </button>
-          <button type="button" class="button quiet" ref={protectBtn} aria-expanded={protecting} aria-controls="protect-form" onClick={() => setProtecting((p) => !p)}>
-            Protect some time
-          </button>
-        </div>
-        {/* Right after its button, so reading and Tab order follow it. */}
-        {protecting && (
-          <ProtectForm
-            day={day}
-            sessions={dayItems.filter((i) => i.type === 'session' || i.type === 'invite')}
-            onAdd={async (from, minutes) => {
-              await addProtected('recharge', from, minutes);
-              closeProtect();
-            }}
-            onCancel={closeProtect}
-          />
-        )}
       </section>
 
-      {lastDay && (
-        <div class="card stack export-reminder">
-          <p>
-            <strong>Last day.</strong> Export your people and follow-ups before you go: this phone won’t keep them forever.
-          </p>
-          <div class="actions">
-            <button type="button" class="button secondary" onClick={onRecap}>
-              Your week and exports
-            </button>
-          </div>
-        </div>
-      )}
-
       {upcoming && <SimulateInvite connections={connections} nextBreak={nextBreak} />}
-
-      <ProgramNote program={program} credit={false} />
 
       {openFor && (
         <OpenToMeetView
@@ -399,6 +449,8 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
           }
         />
       )}
+
+      {coaching && <SwipeHint onClose={endCoaching} />}
 
       {shapeFor && shapeInvite && <MeetupDoodleView invite={shapeInvite} people={connections} onClose={() => setShapeFor(null)} />}
     </section>

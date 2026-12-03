@@ -53,7 +53,7 @@ export function MeScreen({ profile, onEdit, onCatchUp, onRecap, onIntro, program
 
   async function toggleQuiet(on: boolean) {
     await setSetting('quietMode', on);
-    announce(on ? 'Suggestions paused.' : 'Suggestions are back on.');
+    announce(on ? 'Paused. Suggestions stop and invites wait.' : 'Back on. Any invites that waited are on Today.');
   }
   async function unsnooze() {
     await setSetting('snoozeUntil', 0);
@@ -69,7 +69,7 @@ export function MeScreen({ profile, onEdit, onCatchUp, onRecap, onIntro, program
       </h2>
       <section class="stack" aria-labelledby="me-preview">
         <h3 id="me-preview" class="section-label">What people see when you connect</h3>
-        <ProfileCard profile={toSharedProfile(profile)} />
+        <ProfileCard profile={toSharedProfile(profile)} compact />
         <div class="actions">
           <button type="button" class="button secondary" onClick={onEdit}>
             Edit profile
@@ -102,10 +102,10 @@ export function MeScreen({ profile, onEdit, onCatchUp, onRecap, onIntro, program
       </nav>
 
       <section class="stack" aria-labelledby="me-suggestions">
-        <h3 id="me-suggestions" class="section-label">Suggestions</h3>
+        <h3 id="me-suggestions" class="section-label">Pause</h3>
         <label class="check">
           <input type="checkbox" checked={quiet} onChange={(e) => void toggleQuiet(e.currentTarget.checked)} />
-          <span>Pause suggestions. Invites still come through.</span>
+          <span>Pause suggestions and invites. Invites wait until you turn this off.</span>
         </label>
         {snoozed && (
           <p>

@@ -26,7 +26,7 @@ export function OpenToMeetView({ sessionKey, title, onConnect, onClose }: { sess
       actions={
         onConnect && (
           <HoldUpButton fg={c.fg} onClick={onConnect}>
-            Found someone? Connect
+            Found someone? Connect!
           </HoldUpButton>
         )
       }

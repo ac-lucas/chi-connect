@@ -63,16 +63,26 @@ export function DoodleGraphic({ doodle, size, label }: { doodle: Doodle; size?: 
   );
 }
 
-/** A small doodle on its meetup color, with words beside it: "Look for yours" in the day, on invites, on Today. */
-export function DoodleBadge({ inviteId, doodle, text }: { inviteId: string; doodle: Doodle; text: string }) {
-  const c = doodleColor(inviteId);
+/**
+ * The drawing you hold up at the meetup: the sender's if you were invited, the first yes's if you sent it, your
+ * own while nobody has said yes yet.
+ */
+export function heldDoodleOf(inv: Invite): Doodle {
+  if (!inv.outgoing) return doodleOr(inv.doodle, inv.id);
+  const first = inv.acceptedIds[0];
+  return first ? doodleOr(inv.guestDoodles?.[first], `${inv.id}:${first}`) : myDoodleOf(inv);
+}
+
+/** "Hold up their drawing", with that drawing small inside the button, on its meetup color. */
+export function HoldUpThumbButton({ inv, label, ariaLabel, big, onClick }: { inv: Invite; label: string; ariaLabel?: string; big?: boolean; onClick: () => void }) {
+  const c = doodleColor(inv.id);
   return (
-    <span class="shape-badge">
-      <span class="shape-thumb" style={{ background: c.bg, color: c.fg }}>
-        <DoodleGraphic doodle={doodle} size="2rem" />
+    <button type="button" class={`button holdup-btn${big ? ' big' : ''}`} data-shape-for={inv.id} aria-label={ariaLabel} onClick={onClick}>
+      <span class="shape-thumb" style={{ background: c.bg, color: c.fg }} aria-hidden="true">
+        <DoodleGraphic doodle={heldDoodleOf(inv)} size="1.75rem" />
       </span>
-      <span>{text}</span>
-    </span>
+      <span>{label}</span>
+    </button>
   );
 }
 
@@ -104,8 +114,10 @@ export function DoodlePad({ prompt, onChange }: { prompt: string; onChange: (enc
     return [Math.max(0, Math.min(255, Math.round(x))), Math.max(0, Math.min(255, Math.round(y)))];
   };
 
+  // A picked drawing is the whole answer: drawing over it would turn it into something nobody can recognize.
+  const picked = useMemo(() => pickedName(strokes), [strokes]);
   const down = (e: PointerEvent) => {
-    if (full || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (full || picked || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
     pad.current?.setPointerCapture?.(e.pointerId);
     current.current = [at(e)];
@@ -133,7 +145,6 @@ export function DoodlePad({ prompt, onChange }: { prompt: string; onChange: (enc
 
   const shown = live ? [...strokes, live] : strokes;
   const empty = shown.length === 0;
-  const picked = useMemo(() => pickedName(strokes), [strokes]);
   return (
     <div class="doodle-pad-wrap stack">
       <p class="doodle-prompt" id="doodle-prompt">
@@ -167,7 +178,7 @@ export function DoodlePad({ prompt, onChange }: { prompt: string; onChange: (enc
       {full && <p class="hint">That’s as much as fits. Undo a line to keep going.</p>}
       {picked && (
         <p class="hint" role="status">
-          Picked for you: {picked}. It will say so on their screen.
+          Picked for you: {picked}. Clear it to draw your own.
         </p>
       )}
       {/* Undo and Clear appear with the first line; their space is kept, so nothing below jumps. */}
@@ -208,7 +219,7 @@ const STILL_MS = 6000;
  * Anything that moves by itself has Pause (WCAG 2.2.2), and Next for more than one. `label` is read out (it may
  * name the person); `shown`, if given, is what the room sees under it instead.
  */
-export function DoodleReplay({ items, fg, bg }: { items: { doodle: Doodle; label: string; shown?: string }[]; fg: string; bg: string }) {
+export function DoodleReplay({ items, fg, bg }: { items: { doodle: Doodle; label: string }[]; fg: string; bg: string }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [tip, setTip] = useState<Point | null>(null);
@@ -298,7 +309,7 @@ export function DoodleReplay({ items, fg, bg }: { items: { doodle: Doodle; label
       </svg>
       {many && (
         <p class="doodle-count" aria-hidden="true">
-          {item.shown ?? item.label} · {(index % items.length) + 1} of {items.length}
+          {(index % items.length) + 1} of {items.length}
         </p>
       )}
       {(many || !still) && (
@@ -336,17 +347,16 @@ export function MeetupDoodleView({ invite, people, onClose }: { invite: Invite; 
   // A picked drawing (they skipped drawing) says what it is, so it doesn't look like a wrong answer to the prompt.
   const item = (doodle: Doodle, name: string) => {
     const p = pickedName(doodle);
-    return { doodle, label: p ? `${drawingOf(name, prompt)}: Drawbridge picked ${p}` : drawingOf(name, prompt), shown: p ? `${shown} · picked: ${p}` : shown };
+    return { doodle, label: p ? `${drawingOf(name, prompt)}: Drawbridge picked ${p}` : drawingOf(name, prompt) };
   };
-  const theirs: { doodle: Doodle; label: string; shown: string }[] = invite.outgoing
+  const theirs: { doodle: Doodle; label: string }[] = invite.outgoing
     ? invite.acceptedIds.map((id) => item(doodleOr(invite.guestDoodles?.[id], `${invite.id}:${id}`), nameOf(id)))
     : [item(doodleOr(invite.doodle, invite.id), invite.senderName)];
   // Sent, but nobody has said yes yet: show your own drawing (they saw it on the invite).
   const waiting = invite.outgoing && theirs.length === 0;
   const showMine = mine || waiting;
-  const items = showMine ? [{ doodle: own, label: prompt ? `Your drawing for “${prompt}”` : 'Your drawing', shown }] : theirs;
+  const items = showMine ? [{ doodle: own, label: prompt ? `Your drawing for “${prompt}”` : 'Your drawing' }] : theirs;
   const title = shown;
-  const pickedNow = !showMine && theirs.length === 1 ? pickedName(theirs[0]!.doodle) : showMine ? pickedName(own) : null;
   const titleSpoken = showMine ? items[0]!.label : theirs.length === 1 ? theirs[0]!.label : 'Their drawings';
   const holder = theirs.length > 1 ? 'They’re all' : 'They’re';
   const lead = showMine ? (
@@ -377,12 +387,6 @@ export function MeetupDoodleView({ invite, people, onClose }: { invite: Invite; 
           </HoldUpButton>
         )
       }
-    >
-      {pickedNow && (
-        <p class="findme-picked" aria-hidden="true">
-          Picked by Drawbridge: {pickedNow}
-        </p>
-      )}
-    </HoldUpDialog>
+    />
   );
 }

@@ -2,11 +2,12 @@ import type { SharedProfile } from '../model/types';
 
 /** Shows a profile as another person would see it. All text is rendered as text, never as HTML. */
 /** `hideName`: the name is already the screen's title, so the card shows the rest without repeating it. */
-export function ProfileCard({ profile, headingLevel = 3, hideName = false }: { profile: SharedProfile; headingLevel?: 2 | 3; hideName?: boolean }) {
+/** `compact`: smaller topic tags, for previews (a full set of topics otherwise fills the screen). */
+export function ProfileCard({ profile, headingLevel = 3, hideName = false, compact = false }: { profile: SharedProfile; headingLevel?: 2 | 3; hideName?: boolean; compact?: boolean }) {
   const H = headingLevel === 2 ? 'h2' : 'h3';
   const line = [profile.role, profile.company, profile.city].filter(Boolean).join(' · ');
   return (
-    <div class="card stack">
+    <div class={`card stack${compact ? ' compact' : ''}`}>
       {(!hideName || line) && (
         <div>
           {!hideName && (

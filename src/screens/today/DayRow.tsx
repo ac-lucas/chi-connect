@@ -1,6 +1,6 @@
 // One row of the day plan with its actions. Changes are written to storage; the screen reloads by itself.
 import { DemoText } from '../../ui/DemoText';
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Connection, Invite, ScheduleItem } from '../../model/types';
 import { clockTime as clock, dayKey, timeRangeSpoken } from '../../program/program';
 import type { PlannedBreak } from '../../schedule/breaks';
@@ -11,7 +11,7 @@ import { deleteScheduleItem, skipBreak } from '../../storage/db';
 import { announce } from '../../ui/announce';
 import { keepingFocus } from '../../ui/focus';
 import { ConfirmButton } from '../../ui/ConfirmButton';
-import { DoodleBadge, myDoodleOf } from '../DoodleCard';
+import { HoldUpThumbButton } from '../DoodleCard';
 import { isOnMeetup, meetupOf, PROTECT_LABELS, rowClass, rowEnd, rowGlyph, rowKey, rowKindLabel, rowStart, rowTitle, type InviteRow, type Row } from './rows';
 
 interface Props {
@@ -39,6 +39,8 @@ interface Props {
   highlighted?: boolean;
   /** For protected time: a saved session it overlaps. */
   clashWith?: string;
+  /** The card the one-time swipe tip points at: lit above the dimmed screen. */
+  coached?: boolean;
 }
 
 /** Offer Invite only while there's enough of it left to meet (an invite starts at least 2 minutes out). */
@@ -74,7 +76,7 @@ async function leaveOrCancel(r: InviteRow, relay: Transport | null) {
 }
 
 export function DayRow(props: Props) {
-  const { r, now, connections, nameOf, relay, onInviteFromSession, onInviteFromBreak, onInviteMore, onShowShape, onOpenToMeet, onInviteMoreTo, highlighted, clashWith, open, onToggle, swiped, onSwipe } = props;
+  const { r, now, connections, nameOf, relay, onInviteFromSession, onInviteFromBreak, onInviteMore, onShowShape, onOpenToMeet, onInviteMoreTo, highlighted, clashWith, open, onToggle, swiped, onSwipe, coached } = props;
   const going = r.kind === 'session' ? alsoGoing(r.item.programSessionId, connections) : [];
   const past = rowEnd(r) <= now;
   const canInvite = rowEnd(r) > now + MIN_INVITE_MS;
@@ -104,7 +106,7 @@ export function DayRow(props: Props) {
             : null;
   const inviteLabel = r.kind === 'break' && r.brk.kind === 'meal' ? 'Invite someone to lunch' : (merged || r.kind === 'invite') ? 'Invite more' : 'Invite';
   // Trash: what a swipe to the left does. Anything that tells other people (calling off) opens the row to confirm.
-  const trash: { label: string; run: () => void } | null =
+  const trash: { label: string; run: () => void; ask?: boolean } | null =
     r.kind === 'session' && !merged
       ? { label: 'Remove', run: () => void keepingFocus(() => removeItem(r.item)) }
       : r.kind === 'protected'
@@ -113,9 +115,13 @@ export function DayRow(props: Props) {
           ? { label: 'Skip', run: () => void keepingFocus(() => skip(r.brk)) }
           : r.kind === 'invite' && m && !mine
             ? { label: 'Leave', run: () => void keepingFocus(() => leaveOrCancel(m, relay)) }
-            : merged || (r.kind === 'invite' && mine)
-              ? { label: merged ? 'Remove' : 'Call off', run: () => (open ? undefined : onToggle()) }
-              : null;
+            : merged && m
+              ? { label: 'Remove', ask: true, run: () => void keepingFocus(async () => { await leaveOrCancel(m, relay); await removeItem(r.item); }) }
+              : r.kind === 'invite' && mine && m
+                ? { label: 'Call off', ask: true, run: () => void keepingFocus(() => leaveOrCancel(m, relay)) }
+                : null;
+  // A swipe action that tells other people asks once, in the panel itself: the first tap arms it.
+  const [armed, setArmed] = useState(false);
   // Open to meet at a session, and at lunch (a planned lunch or a lunch meetup: more people are welcome either way).
   const meetKey =
     r.kind === 'session'
@@ -142,7 +148,7 @@ export function DayRow(props: Props) {
     const dy = t.clientY - s0.y;
     if (s0.horizontal === null && Math.hypot(dx, dy) > 10) s0.horizontal = Math.abs(dx) > Math.abs(dy);
     if (!s0.horizontal) return;
-    const d = (dx < 0 && !trash) || (dx > 0 && !invite) ? 0 : Math.max(-110, Math.min(110, dx));
+    const d = (dx < 0 && !trash) || (dx > 0 && !invite) ? 0 : Math.max(-120, Math.min(120, dx));
     s0.dx = d;
     setDrag(d);
   };
@@ -152,7 +158,10 @@ export function DayRow(props: Props) {
     touch.current = null;
     setDrag(0);
   };
-  const shift = drag !== 0 ? drag : swiped === 'left' ? -96 : swiped === 'right' ? 96 : 0;
+  const shift = drag !== 0 ? drag : swiped === 'left' ? -112 : swiped === 'right' ? 112 : 0;
+  useEffect(() => {
+    if (swiped !== 'left') setArmed(false);
+  }, [swiped]);
 
   const meetupMeta = m
       ? [
@@ -177,12 +186,8 @@ export function DayRow(props: Props) {
       : '';
   return (
     <li class="tl-item">
-      {/* The start time down the left of the day, beside the rail. Read out in full inside the row. */}
-      <span class="tl-time" aria-hidden="true">
-        {clock(rowStart(r))}
-      </span>
       <div
-      class={`day-row ${rowClass(r)}${merged ? ' is-social' : ''}${past ? ' is-past' : ''}${highlighted ? ' just-added' : ''}${open ? ' is-open' : ''}${drag ? ' dragging' : ''}`}
+      class={`day-row ${rowClass(r)}${merged ? ' is-social' : ''}${past ? ' is-past' : ''}${highlighted ? ' just-added' : ''}${open ? ' is-open' : ''}${drag ? ' dragging' : ''}${shift ? ' is-swiped' : ''}${coached ? ' coach-target' : ''}`}
       style={{ '--drag': `${shift}px` }}
       onClick={toggleFromRow}
       onTouchStart={onTouchStart}
@@ -190,23 +195,35 @@ export function DayRow(props: Props) {
       onTouchEnd={onTouchEnd}
       onTouchCancel={onTouchEnd}
     >
-      {/* Revealed by a swipe. Pointer-only extras: every action here is also a button in the row. */}
-      {swiped === 'right' && invite && (
+      {/* Behind the row, uncovered by a swipe. Pointer-only extras: every action here is also a button in the row. */}
+      {shift > 0 && invite && (
         <button type="button" class="swipe-action add" tabIndex={-1} aria-hidden="true" onClick={() => { onSwipe(null); invite(); }}>
           <span class="swipe-icon">+</span> Invite
         </button>
       )}
-      {swiped === 'left' && trash && (
-        <button type="button" class="swipe-action danger" tabIndex={-1} aria-hidden="true" onClick={() => { onSwipe(null); trash.run(); }}>
-          <span class="swipe-icon">🗑</span> {trash.label}
+      {shift < 0 && trash && (
+        <button
+          type="button"
+          class={`swipe-action danger${armed ? ' armed' : ''}`}
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={() => {
+            if (trash.ask && !armed) return setArmed(true);
+            setArmed(false);
+            onSwipe(null);
+            trash.run();
+          }}
+        >
+          {armed ? <span>Tap again to {trash.label.toLowerCase()}</span> : <><span class="swipe-icon">🗑</span> {trash.label}</>}
         </button>
       )}
+      <div class="row-slide">
       <span class="day-glyph" aria-hidden="true">
         {rowGlyph(r)}
       </span>
       <div class="day-body">
         <p class="day-time">
-          <span aria-hidden="true">until {clock(rowEnd(r))}</span>
+          <span aria-hidden="true">{clock(rowStart(r))} – {clock(rowEnd(r))}</span>
           <span class="visually-hidden">{timeRangeSpoken(rowStart(r), rowEnd(r))}</span>
           {r.kind !== 'invite' && <span class="day-kind"> · {rowKindLabel(r)}</span>}
           {past && <span class="day-kind"> · Ended</span>}
@@ -214,7 +231,9 @@ export function DayRow(props: Props) {
         </p>
         <p class="day-title">
           <button type="button" class="row-toggle" aria-expanded={open} aria-controls={actionsId} onClick={() => { onSwipe(null); onToggle(); }}>
-            <DemoText text={r.kind === 'invite' && r.invite ? inviteTitle(r.invite, r.invite.acceptedIds.map(nameOf)) : rowTitle(r)} />
+            <span class="row-title-text">
+              <DemoText text={r.kind === 'invite' && r.invite ? inviteTitle(r.invite, r.invite.acceptedIds.map(nameOf)) : rowTitle(r)} />
+            </span>
             <span class="row-chevron" aria-hidden="true">
               {open ? '▴' : '▾'}
             </span>
@@ -225,11 +244,6 @@ export function DayRow(props: Props) {
           <p class={merged ? 'also-going' : 'muted'}>
             {merged && <span aria-hidden="true">◆ </span>}
             {meetupMeta}
-          </p>
-        )}
-        {m && isOnMeetup(m) && (
-          <p class="shape-line">
-            <DoodleBadge inviteId={inv!.id} doodle={myDoodleOf(inv!)} text="Look for this" />
           </p>
         )}
         {going.length > 0 && r.kind === 'session' && !merged && (
@@ -280,6 +294,7 @@ export function DayRow(props: Props) {
           </button>
         )}
         {r.kind === 'invite' && m && <MeetupActions r={m} relay={relay} onShowShape={onShowShape} open={open} />}
+      </div>
       </div>
       </div>
     </li>
@@ -335,8 +350,6 @@ function MergedActions({ session, meetup, relay, onShowShape, open }: { open: bo
 
 function HoldUpRowButton({ inv, title, onShowShape }: { inv: Invite; title: string; onShowShape: Props['onShowShape'] }) {
   return (
-    <button type="button" class="button" data-shape-for={inv.id} aria-label={`${holdUpLabel(inv)} for ${title}`} onClick={() => onShowShape(inv)}>
-      {holdUpLabel(inv)}
-    </button>
+    <HoldUpThumbButton inv={inv} label={holdUpLabel(inv)} ariaLabel={`${holdUpLabel(inv)} for ${title}`} onClick={() => onShowShape(inv)} />
   );
 }

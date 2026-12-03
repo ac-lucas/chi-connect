@@ -60,6 +60,14 @@ describe('cleanTags', () => {
     expect(cleanTags(['VR', 'vr', { label: 'Virtual reality' }, 7, null])).toHaveLength(1);
     expect(cleanTags('not an array')).toEqual([]);
   });
+
+  it('keeps 12 topics plus every “You’re here as” tag, and long known topics whole', () => {
+    const topics = Array.from({ length: 14 }, (_, i) => `topic ${i}`);
+    const out = cleanTags([...topics, 'Student', 'Here solo', 'Input and interaction techniques']);
+    expect(out.filter((t) => t.key.startsWith('x:'))).toHaveLength(LIMITS.tags);
+    expect(out.map((t) => t.key)).toEqual(expect.arrayContaining(['student', 'solo']));
+    expect(cleanTags(['Input and interaction techniques'])).toEqual([{ key: 'input', label: 'Input and interaction techniques' }]);
+  });
 });
 
 describe('community tags', () => {

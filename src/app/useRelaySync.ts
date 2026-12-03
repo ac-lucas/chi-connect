@@ -16,8 +16,9 @@ const SYNC_MORE_MS = 2_000;
 /** Coming back to the app syncs straight away, unless it synced this recently. */
 const SYNC_MIN_GAP_MS = 20_000;
 
-/** True during a Recharge block (new invites then wait quietly). */
+/** True during a Recharge block or while paused (new invites then wait quietly). */
 async function isHoldingNow(now = Date.now()): Promise<boolean> {
+  if (await getSetting('quietMode')) return true;
   return (await listAllSchedule()).some((i) => holdsInvites(i, now));
 }
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { toCatchUpCsv } from './exports';
 import type { Connection, FollowUp, Note } from '../model/types';
 import { toCsv, toIcs, toVCard } from './exports';
 
@@ -35,7 +34,7 @@ describe('CSV', () => {
   it('quotes cells and neutralizes formulas', () => {
     const csv = toCsv([c('a', { displayName: '=HYPERLINK("x")', role: '+1', company: '-bad' })], notes, fus);
     const [, line] = csv.split('\r\n');
-    expect(line).toMatch(/^"'=HYPERLINK\(""x""\)","'\+1","'-bad"/);
+    expect(line).toMatch(/^"Person","'=HYPERLINK\(""x""\)","'\+1","'-bad"/);
     expect(line).toContain('Same session: Line one\nline two');
     expect(line).toContain('[done] Already done');
   });
@@ -54,15 +53,15 @@ describe('ICS', () => {
   });
 });
 
-describe('catch-up export', () => {
+describe('catch-up rows in the same spreadsheet', () => {
   it('lists each paper with its link, escapes cells and neutralizes formulas', () => {
-    const csv = toCatchUpCsv([
+    const csv = toCsv([], [], [], [
       { programSessionId: 's1', title: 'Haptics, "and" more', start: new Date(2027, 3, 13, 9).getTime(), reason: 'clash', addedAt: 0, papers: [{ title: '=cmd', url: 'https://doi.org/10.1/x' }, { title: 'B', url: 'https://doi.org/10.1/y' }] },
       { programSessionId: 's2', title: 'No papers', start: new Date(2027, 3, 12, 9).getTime(), reason: 'saved', addedAt: 0 },
     ]);
     const lines = csv.trim().split('\r\n');
-    expect(lines[0]).toBe('"Session","Date","Why","Paper","Link"');
-    expect(lines[1]).toBe('"No papers","2027-04-12","Saved for later","",""');
+    expect(lines[0]).toContain('"Type","Name or session"');
+    expect(lines[1]).toBe('"Catch up later","No papers","","","","","","2027-04-12","Saved for later","","","",""');
     expect(lines[2]).toContain('"Haptics, ""and"" more"');
     expect(lines[2]).toContain(`"'=cmd","https://doi.org/10.1/x"`);
     expect(lines).toHaveLength(4);

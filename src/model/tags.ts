@@ -33,13 +33,23 @@ export function knownTag(t: KnownTag): Tag {
 
 /** Turn typed text into a tag: a known topic if it matches one (or an alias), otherwise a custom tag. */
 export function resolveTag(text: string): Tag | null {
+  // A known topic is found from the whole text, so a long known label is never cut into a custom one.
+  const known = index.get(normalizeTagText(cleanText(text, LIMITS.tagLabel * 2)));
+  if (known) return knownTag(known);
   const label = cleanText(text, LIMITS.tagLabel);
   const norm = normalizeTagText(label);
   if (!norm) return null;
-  const known = index.get(norm);
-  if (known) return knownTag(known);
   return { key: `x:${norm}`, label };
 }
+
+/** At most 12 topics and the "You're here as" tags, in their order. */
+export function capTags(tags: readonly Tag[]): Tag[] {
+  let topics = 0;
+  return tags.filter((t) => isCommunityTag(t) || ++topics <= LIMITS.tags).slice(0, LIMITS.allTags);
+}
+
+/** A "You're here as" tag (Student, Here solo…), as opposed to a topic. */
+export const isCommunityTag = (t: Tag) => COMMUNITY_TAGS.some((c) => c.id === t.key);
 
 /** Known topics whose label or aliases contain the query. Empty query returns all. */
 export function searchKnownTags(query: string): KnownTag[] {
@@ -66,7 +76,7 @@ export function cleanTags(input: unknown): Tag[] {
     if (!tag || seen.has(tag.key)) continue;
     seen.add(tag.key);
     out.push(tag);
-    if (out.length >= LIMITS.tags) break;
+    if (out.length >= LIMITS.allTags * 2) break;
   }
-  return out;
+  return capTags(out);
 }

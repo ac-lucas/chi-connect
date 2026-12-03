@@ -47,6 +47,8 @@ export interface Settings {
   energyExplained: boolean;
   /** The first-run intro slides have been seen (or skipped). */
   introSeen: boolean;
+  /** The one-time tip about swiping day cards has been shown. */
+  swipeHintSeen: boolean;
 }
 
 interface DrawbridgeSchema extends DBSchema {

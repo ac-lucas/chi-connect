@@ -86,16 +86,18 @@ export function planDay(
   if (!items.length) return plan;
 
   // Merge overlapping or touching items into blocks of busy time.
-  // `restEnd` marks a block that finishes with protected time (already rest), so no breather straight after.
+  // `restEnd` marks a block that finishes with a break already (protected time, or lunch with someone), so no
+  // breather straight after.
   const blocks: { start: number; end: number; sessions: number; restEnd: boolean }[] = [];
+  const isRest = (b: Busy) => b.kind === 'protected' || !!b.meal;
   for (const b of items) {
     const last = blocks.at(-1);
     const isSession = b.kind === 'session' ? 1 : 0;
     if (last && b.start <= last.end) {
-      if (b.end >= last.end) last.restEnd = b.kind === 'protected';
+      if (b.end >= last.end) last.restEnd = isRest(b);
       last.end = Math.max(last.end, b.end);
       last.sessions += isSession;
-    } else blocks.push({ start: b.start, end: b.end, sessions: isSession, restEnd: b.kind === 'protected' });
+    } else blocks.push({ start: b.start, end: b.end, sessions: isSession, restEnd: isRest(b) });
   }
 
   const e = ENERGY[energy];

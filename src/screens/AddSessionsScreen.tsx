@@ -10,7 +10,6 @@ import { announce } from '../ui/announce';
 import { useScreenHeading } from '../ui/useScreenHeading';
 import { savedId } from '../schedule/starter';
 import { useLive } from '../ui/useLive';
-import { ProgramNote } from './ProgramNote';
 
 interface Props {
   program: Program;
@@ -82,7 +81,6 @@ export function AddSessionsScreen({ program, initialDay, onDone }: Props) {
         <h2 id="add-heading" ref={heading} tabIndex={-1}>
           Add sessions
         </h2>
-        <ProgramNote program={program} />
       </div>
 
       <DayPicker days={days} day={day} onPick={setDay} />
@@ -143,7 +141,8 @@ export function AddSessionsScreen({ program, initialDay, onDone }: Props) {
         </ul>
       )}
 
-      <div class="actions">
+      {/* Done floats at the bottom of the screen, so it's in reach from anywhere in the list. */}
+      <div class="actions sticky-save">
         <button type="button" class="button" onClick={onDone}>
           Done
         </button>

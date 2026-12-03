@@ -8,8 +8,11 @@ export const LIMITS = {
   company: 80,
   link: 200,
   links: 3,
+  /** Topics you're into. "You're here as" tags are on top of these (see `allTags`). */
   tags: 12,
-  tagLabel: 30,
+  /** Topics plus every "You're here as" tag: the most a profile can carry. */
+  allTags: 17,
+  tagLabel: 40,
   note: 2000,
 } as const;
 

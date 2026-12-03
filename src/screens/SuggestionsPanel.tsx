@@ -134,8 +134,8 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
       {clash && (
         <div data-row class="card stack heads-up">
           <p>
-            <strong>Two at once.</strong> Keep one, and the other goes to Catch up later
-            {sessionById(program, clash[1].programSessionId)?.papers?.length ? ' with its papers' : ''}.
+            <strong>Two at once.</strong> Keep one, and the other moves to your Catch Up Later list on the You tab
+            {sessionById(program, clash[1].programSessionId)?.papers?.length ? ', with its papers to read after' : ''}.
           </p>
           {/* Full titles, each with its own Keep button: titles are long, so they never go inside a button. */}
           <ul class="clash-options">

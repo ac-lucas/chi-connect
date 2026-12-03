@@ -198,7 +198,7 @@ input[type='text'], input[type='url'], input[type='search'], input[type='date'],
 input[aria-invalid='true'] { border-color: var(--danger); }
 fieldset { border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--space); margin: 0; min-inline-size: 0; }
 /* Grid and flex children may shrink below their longest word, so large text wraps instead of running off screen. */
-.day-row > *, .energy-option > *, .card > *, .actions > * { min-width: 0; }
+.row-slide > *, .energy-option > *, .card > *, .actions > * { min-width: 0; }
 legend { font-weight: 700; padding: 0 0.25rem; }
 .check { display: flex; align-items: flex-start; gap: 0.75rem; min-height: var(--min-target); padding-block: 0.375rem; }
 .check input { width: 1.375rem; height: 1.375rem; accent-color: var(--accent); margin-top: 0.125rem; flex: none; }
@@ -258,15 +258,22 @@ details summary { cursor: pointer; min-height: var(--min-target); display: flex;
 
 /* Today: energy and rhythm */
 /* Today header: title left, energy pill right; the open picker takes the full width under the title. */
-.today-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
-.today-head > div { flex: 1 1 12rem; }
-.today-head > .energy { flex: 1 1 100%; }
+/* Energy pill and + Add in one row under the day picker, always in the same place; the open energy choice takes the row. */
+.today-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
+.today-tools > .energy { flex: 1 1 100%; order: 2; }
+.add-btn { flex: none; }
+.add-menu { margin-top: calc(-1 * var(--s2)); }
+.day-moved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
+.bridge-silhouette { display: block; width: 100%; height: 2.5rem; color: var(--gold); opacity: 0.9; margin-bottom: calc(-1 * var(--s2)); }
 .energy-pill {
   display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--min-target); padding: 0.375rem 0.875rem;
   border-radius: var(--r-pill); border: 2px solid var(--accent); background: var(--surface); color: var(--accent);
   font: inherit; font-weight: 800; cursor: pointer; flex: none;
 }
 .pill-caret { font-size: 0.75em; }
+/* Not picked yet (a suggestion): a dashed edge, and "suggested" in words. */
+.energy-pill.is-suggested { border-style: dashed; }
+.pill-note { font-weight: 600; font-size: var(--t-sm); color: var(--muted); }
 .energy-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
 .energy-option {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s1);
@@ -285,11 +292,18 @@ details summary { cursor: pointer; min-height: var(--min-target); display: flex;
 .energy-line { color: var(--muted); font-size: var(--t-sm); margin: var(--s2) 0 0; }
 .day { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 .day-row {
-  display: grid; grid-template-columns: 2rem 1fr; gap: 0.5rem 0.75rem; align-items: start;
-  padding: 0.75rem; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--e1);
+  border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--e1);
   cursor: pointer; position: relative; overflow: hidden; touch-action: pan-y;
 }
+/* The row's content, on its own opaque layer so a swipe slides it over the action behind it. */
+.row-slide {
+  display: grid; grid-template-columns: 2rem 1fr; gap: 0.5rem 0.75rem; align-items: start;
+  padding: 0.75rem; background: inherit; position: relative; z-index: 1;
+}
 .day-row.is-break { border-color: transparent; background: transparent; box-shadow: none; }
+.day-row.is-break .row-slide { background: var(--bg); }
+.day-row.is-swiped.is-break { border-color: var(--line); }
+.row-title-text { min-width: 0; }
 .day-row.is-protected { border-width: 2px; border-color: var(--accent); }
 .day-glyph { font-size: 1.25rem; text-align: center; line-height: 1.5; }
 .day-time { margin: 0; font-size: var(--t-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -331,7 +345,7 @@ details summary { cursor: pointer; min-height: var(--min-target); display: flex;
 .session-title { margin: 0.125rem 0; font-size: 1.0625rem; }
 select { font: inherit; color: var(--fg); background: var(--surface); min-height: var(--min-target); padding: 0.5rem; border: 2px solid var(--border); border-radius: 0.5rem; }
 @media (max-width: 24rem) {
-  .day-row { grid-template-columns: 1.5rem 1fr; }
+  .row-slide { grid-template-columns: 1.5rem 1fr; }
 }
 
 .stack-tight > * { margin: 0 0 0.25rem; }
@@ -551,13 +565,16 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
 .findme-picked { margin: 0; font-size: 1rem; font-weight: 600; opacity: 0.9; }
 
 /* Swipe a day row on a touch screen: left shows the trash, right shows invite. The buttons in the row do the same. */
-.day-row > :not(.swipe-action) { transform: translateX(var(--drag, 0px)); transition: transform 0.15s ease-out; }
-.day-row.dragging > :not(.swipe-action) { transition: none; }
+.row-slide { transform: translateX(var(--drag, 0px)); transition: transform 0.15s ease-out; }
+.day-row.dragging .row-slide { transition: none; }
+@media (prefers-reduced-motion: reduce) { .row-slide { transition: none; } }
 .swipe-action {
-  position: absolute; top: 0; bottom: 0; width: 88px; border: 0; font: inherit; font-weight: 700;
+  position: absolute; top: 0; bottom: 0; width: 112px; border: 0; font: inherit; font-weight: 700; z-index: 0; padding: 0.5rem;
+  text-align: center;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; cursor: pointer;
 }
 .swipe-action.danger { right: 0; background: var(--danger); color: var(--surface); }
+.swipe-action.danger.armed { font-size: var(--t-sm); }
 .swipe-action.add { left: 0; background: var(--accent); color: var(--surface); }
 .swipe-icon { font-size: 1.4rem; line-height: 1; }
 
@@ -569,9 +586,9 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
 .warning { margin: 0; color: var(--danger); font-weight: 600; }
 
 /* First-run intro slides */
-.intro { min-height: calc(100dvh - 9rem); display: flex; flex-direction: column; gap: 1rem; }
-.intro-skip { display: flex; justify-content: flex-end; margin-bottom: -0.5rem; }
-.intro-art { display: flex; justify-content: center; align-items: center; height: clamp(11rem, 36vh, 18rem); animation: intro-in 0.25s ease-out; }
+.intro { min-height: calc(100dvh - 9rem); display: flex; flex-direction: column; gap: 0.75rem; }
+.intro-skip { display: flex; justify-content: space-between; margin-bottom: -0.5rem; }
+.intro-art { display: flex; justify-content: center; align-items: center; height: clamp(8rem, 26vh, 15rem); animation: intro-in 0.25s ease-out; }
 .intro-art img { max-width: 100%; max-height: 100%; height: auto; }
 .intro-swatch { display: inline-flex; padding: 0.75rem; border-radius: var(--radius); }
 .intro-pair { display: inline-flex; gap: 0.75rem; transform: rotate(-3deg); }
@@ -613,22 +630,14 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
 
 /* Today as a timeline: start times down the left, a rail beside them, rows as cards (breathers and lunch as space). */
 .day { position: relative; gap: var(--s2); }
-.day::before {
-  content: ''; position: absolute; top: 0.5rem; bottom: 0.5rem; left: calc(3.75rem + 0.375rem); width: 2px;
-  background: var(--line); border-radius: 1px;
-}
-.tl-item { display: grid; grid-template-columns: 3.75rem 1fr; column-gap: 0.75rem; align-items: start; }
-.tl-time {
-  padding-top: 0.875rem; text-align: right; font-size: var(--t-sm); font-weight: 600; color: var(--muted);
-  font-variant-numeric: tabular-nums; line-height: 1.2;
-}
+.tl-item { display: block; }
 .now-line { position: relative; list-style: none; margin: var(--s1) 0; height: 1.25rem; }
 .now-line::before {
-  content: ''; position: absolute; left: calc(3.75rem + 0.375rem - 4px); right: 0; top: 50%; height: 2px;
+  content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px;
   background: var(--gold); border-radius: 1px;
 }
 .now-line::after {
-  content: ''; position: absolute; left: calc(3.75rem + 0.375rem - 5px); top: calc(50% - 5px); width: 12px; height: 12px;
+  content: ''; position: absolute; left: 0; top: calc(50% - 5px); width: 12px; height: 12px;
   border-radius: 50%; background: var(--gold); border: 2px solid var(--primary-edge);
 }
 .now-time {
@@ -642,10 +651,7 @@ html[data-input='pointer'] button:focus-visible { outline: none; }
    and rows go single-column so words get the width. */
 html[data-large-text] .tabbar { position: static; }
 html[data-large-text] main { padding-bottom: 1rem; }
-html[data-large-text] .day::before { display: none; }
-html[data-large-text] .tl-item { grid-template-columns: 1fr; }
-html[data-large-text] .tl-time { text-align: left; padding-top: 0; }
-html[data-large-text] .day-row { grid-template-columns: 1fr; }
+html[data-large-text] .row-slide { grid-template-columns: 1fr; }
 html[data-large-text] .day-glyph { display: none; }
 html[data-large-text] .energy-options { grid-template-columns: 1fr; }
 
@@ -685,4 +691,33 @@ html[data-large-text] .energy-options { grid-template-columns: 1fr; }
 .intro-swatch.sm .doodle-graphic { width: 6rem; height: 6rem; }
 .intro-swatch .doodle-controls, .intro-swatch .doodle-count { display: none; }
 .truss { display: block; width: 100%; height: 1rem; color: var(--line); }
-.findme-truss { width: min(12rem, 60%); margin: 0 auto; color: currentColor; opacity: 0.5; }
+.day-row.is-past .row-slide { background: var(--bg); }
+/* A note inside a list of chips takes a line of its own, right after the chip it's about. */
+.chips > .chip-note { flex: 1 1 100%; }
+.card.compact .chips { gap: 0.25rem; }
+.card.compact .chip.static { font-size: var(--t-xs); padding: 0.125rem 0.5rem; }
+/* No tab bar on screen (intro, full screens): no room kept for it, so a screen that fits doesn't scroll. */
+main.no-tabs { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+/* Hold up their drawing: the drawing rides inside the button, small. */
+.holdup-btn { display: inline-flex; align-items: center; gap: var(--s2); padding-left: 0.375rem; }
+.holdup-btn .shape-thumb { width: 2.25rem; height: 2.25rem; }
+
+/* One-time swipe tip: the card stays lit above a dimmed screen, and slides a little to show the idea. */
+.coach-catcher { position: fixed; inset: 0; z-index: 60; }
+.day-row.coach-target { z-index: 61; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.7); border-color: var(--gold); pointer-events: none; }
+.day-row.coach-target .row-slide { animation: coach-nudge 2.4s ease-in-out 0.4s 2; }
+@keyframes coach-nudge {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-48px); }
+  50% { transform: none; }
+  75% { transform: translateX(48px); }
+}
+.coach-bubble {
+  position: absolute; left: var(--space); right: var(--space); z-index: 62; max-width: 36rem; margin: 0 auto;
+  background: var(--surface); color: var(--fg); border: 2px solid var(--gold); border-radius: var(--r-md);
+  padding: var(--s3) 3.5rem var(--s3) var(--s3); box-shadow: var(--e2);
+}
+.coach-bubble p { margin: 0; }
+.coach-title { font-weight: 800; margin-bottom: var(--s1) !important; }
+.coach-x { position: absolute; top: 0.375rem; right: 0.375rem; }
+@media (prefers-reduced-motion: reduce) { .day-row.coach-target .row-slide { animation: none; } }

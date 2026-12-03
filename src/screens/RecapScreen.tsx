@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Truss } from '../ui/Truss';
+import { CloseButton } from '../ui/CloseButton';
 import type { Program } from '../program/types';
 import { onDay, programDays, startOfDay } from '../program/program';
 import { busyFrom, planDay } from '../schedule/breaks';
@@ -7,7 +8,7 @@ import { levelForDay } from '../schedule/energy';
 import { buildRecap, recapText, type Recap } from '../schedule/recap';
 import { getSetting, listAllNotes, listAllSchedule, listCatchUp, listConnections, listFollowUps, listInvites, putFollowUp } from '../storage/db';
 import type { Connection, FollowUp } from '../model/types';
-import { download, toCatchUpCsv, toCsv, toIcs, toVCard } from '../export/exports';
+import { download, toCsv, toIcs, toVCard } from '../export/exports';
 import { announce } from '../ui/announce';
 import { useLive } from '../ui/useLive';
 import { useScreenHeading } from '../ui/useScreenHeading';
@@ -50,17 +51,10 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
 
   return (
     <section class="stack" aria-labelledby="recap-heading">
-      <div class="actions">
-        <button type="button" class="button quiet" onClick={onBack}>
-          <span aria-hidden="true">←</span> <span class="visually-hidden">Back to </span>You
-        </button>
-      </div>
-      <div>
-        <h2 id="recap-heading" ref={heading} tabIndex={-1}>
-          Your week, in rhythm
-        </h2>
-        <p class="muted">Made on this phone from your own plans. Nobody else sees it.</p>
-      </div>
+      <CloseButton onClick={onBack} label="Close, back to You" />
+      <h2 id="recap-heading" ref={heading} tabIndex={-1}>
+        Your week, in rhythm
+      </h2>
       <Truss />
       {!recap ? (
         <p class="muted">Putting it together…</p>
@@ -156,9 +150,8 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
         <h3 id="take-heading" class="section-label">Take it with you</h3>
         <p>
           <strong>Export what you want to keep.</strong> Drawbridge keeps everything only on this phone, and browsers can clear a
-          site’s data, for example after a while without a visit. Nothing is backed up anywhere else.
+          site’s data after a while without a visit. Nothing is backed up anywhere else.
         </p>
-        <p class="hint">Files made on this phone, from your own data. Only what each person chose to share is included.</p>
         <div class="actions">
           <button type="button" class="button secondary" onClick={async () => download('drawbridge-contacts.vcf', 'text/vcard', toVCard(await listConnections(), await listAllNotes()))}>
             Contacts (vCard)
@@ -166,9 +159,9 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
           <button
             type="button"
             class="button secondary"
-            onClick={async () => download('drawbridge-people.csv', 'text/csv', toCsv(await listConnections(), await listAllNotes(), await listFollowUps()))}
+            onClick={async () => download('drawbridge-week.csv', 'text/csv', toCsv(await listConnections(), await listAllNotes(), await listFollowUps(), await listCatchUp()))}
           >
-            Spreadsheet (CSV)
+            Spreadsheet: people, notes and catch-up (CSV)
           </button>
           <button
             type="button"
@@ -177,14 +170,6 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
             onClick={async () => download('drawbridge-follow-ups.ics', 'text/calendar', toIcs(await listFollowUps(), await listConnections()))}
           >
             Follow-up reminders (calendar)
-          </button>
-          <button
-            type="button"
-            class="button secondary"
-            disabled={!recap || recap.catchUp === 0}
-            onClick={async () => download('drawbridge-catch-up.csv', 'text/csv', toCatchUpCsv(await listCatchUp()))}
-          >
-            Sessions you missed, with papers (CSV)
           </button>
         </div>
         {!followUps.some((f) => f.due && !f.done) && <p class="hint">Reminders need a follow-up with a date.</p>}

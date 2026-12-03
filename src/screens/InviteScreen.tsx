@@ -58,6 +58,12 @@ export function InviteScreen({ me, draft, relay, onSent, onCancel }: Props) {
   const [kind, setKind] = useState<InviteKind>(draft.kinds[0]!);
   const [chosen, setChosen] = useState<Set<string>>(new Set(draft.preselect ?? []));
   const [confirmAll, setConfirmAll] = useState(false);
+  const confirmBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (confirmAll) confirmBtn.current?.focus();
+  }, [confirmAll]);
+  // Changing who's invited asks again.
+  useEffect(() => setConfirmAll(false), [chosen]);
   const [placeId, setPlaceId] = useState<string>(draft.room ? 'room' : (PLACES[0]?.id ?? 'own'));
   const [ownPlace, setOwnPlace] = useState('');
   const [spot, setSpot] = useState<MeetingSpot | undefined>(undefined);
@@ -334,11 +340,6 @@ export function InviteScreen({ me, draft, relay, onSent, onCancel }: Props) {
         </>
       )}
 
-      {confirmAll && (
-        <p class="card" role="alert">
-          This goes to all {people.length} of your people. Tap Send again to confirm.
-        </p>
-      )}
       {problem && (
         <p class="error" role="alert">
           {problem}
@@ -348,6 +349,22 @@ export function InviteScreen({ me, draft, relay, onSent, onCancel }: Props) {
         <p class="error">That’s just about over, so there’s no time left to meet. Pick a later break or session.</p>
       )}
 
+      {/* Everyone you know: one check, as its own question with its own answers. */}
+      {confirmAll && !sending ? (
+        <div class="card stack confirm-card" role="group" aria-labelledby="confirm-all-q">
+          <p id="confirm-all-q" class="lede">
+            Send this to all {people.length} of your people?
+          </p>
+          <div class="actions">
+            <button type="submit" class="button" ref={confirmBtn}>
+              Yes, send to all {people.length}
+            </button>
+            <button type="button" class="button secondary" onClick={() => setConfirmAll(false)}>
+              Go back
+            </button>
+          </div>
+        </div>
+      ) : (
       <div class="actions">
         <button type="submit" class="button" disabled={sending || people.length === 0 || tooLate}>
           {sending ? 'Sending…' : made ? `Try again for ${made.failed.length === 1 ? made.failed[0]!.profile.displayName : `${made.failed.length} people`}` : 'Send'}
@@ -356,6 +373,7 @@ export function InviteScreen({ me, draft, relay, onSent, onCancel }: Props) {
           Cancel
         </button>
       </div>
+      )}
     </form>
   );
 }

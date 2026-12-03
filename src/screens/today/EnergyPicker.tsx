@@ -59,15 +59,14 @@ export function EnergyPicker({ day, isToday, level, set, name, now }: Props) {
     return (
       <button
         type="button"
-        class="energy-pill"
+        class={`energy-pill${set ? '' : ' is-suggested'}`}
         ref={changeBtn}
         aria-label={`${whose}: ${ENERGY[level].label}${set ? '' : ' (suggested)'}. ${set ? 'Change' : 'Pick'}`}
         onClick={open}
       >
         <span aria-hidden="true">{ENERGY[level].glyph}</span>
         <span>{ENERGY[level].label}</span>
-        {!set && <span class="muted">?</span>}
-        <span class="pill-caret" aria-hidden="true">▾</span>
+        {!set && <span class="pill-note" aria-hidden="true">suggested</span>}
       </button>
     );
   }

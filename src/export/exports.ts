@@ -35,26 +35,25 @@ function cell(v: string | number | undefined): string {
 const row = (cells: (string | number | undefined)[]) => cells.map(cell).join(',');
 const isoDate = (t?: number) => (t ? new Date(t).toISOString().slice(0, 10) : '');
 
-export function toCsv(connections: Connection[], notes: Note[], followUps: FollowUp[]): string {
-  const lines = [row(['Name', 'Role', 'Company', 'City', 'Links', 'Topics', 'Connected', 'Notes', 'Follow-ups', 'Demo'])];
+/**
+ * One spreadsheet for the week: a row per person (with notes and follow-ups), then a row per session to catch up
+ * on (one per paper). The first column says which.
+ */
+export function toCsv(connections: Connection[], notes: Note[], followUps: FollowUp[], catchUp: CatchUpItem[] = []): string {
+  const lines = [row(['Type', 'Name or session', 'Role', 'Company', 'City', 'Links', 'Topics', 'Date', 'Notes', 'Follow-ups', 'Paper', 'Paper link', 'Demo'])];
   for (const c of real(connections)) {
     const p = c.profile;
     const n = notes.filter((x) => x.connectionId === c.id).map((x) => [x.chips.join(', '), x.text].filter(Boolean).join(': '));
     const f = followUps.filter((x) => x.connectionId === c.id).map((x) => `${x.done ? '[done] ' : ''}${x.text}${x.due ? ` (by ${isoDate(x.due)})` : ''}`);
     lines.push(
-      row([p.displayName, p.role, p.company, p.city, (p.links ?? []).join(' '), (p.tags ?? []).map((t) => t.label).join('; '), isoDate(c.connectedAt), n.join(' | '), f.join(' | '), c.demo ? 'yes' : '']),
+      row(['Person', p.displayName, p.role, p.company, p.city, (p.links ?? []).join(' '), (p.tags ?? []).map((t) => t.label).join('; '), isoDate(c.connectedAt), n.join(' | '), f.join(' | '), '', '', c.demo ? 'yes' : '']),
     );
   }
-  return `${lines.join('\r\n')}\r\n`;
-}
-
-/** Catch up later as CSV: one row per paper (or one row for a session without papers), with links. */
-export function toCatchUpCsv(items: CatchUpItem[]): string {
-  const lines = [row(['Session', 'Date', 'Why', 'Paper', 'Link'])];
-  for (const c of [...items].sort((a, b) => a.start - b.start)) {
+  for (const c of [...catchUp].sort((a, b) => a.start - b.start)) {
     const why = c.reason === 'clash' ? 'Clashed with another session' : 'Saved for later';
-    const papers = c.papers?.length ? c.papers : [undefined];
-    for (const p of papers) lines.push(row([c.title, isoDate(c.start), why, p?.title, p?.url]));
+    for (const paper of c.papers?.length ? c.papers : [undefined]) {
+      lines.push(row(['Catch up later', c.title, '', '', '', '', '', isoDate(c.start), why, '', paper?.title, paper?.url, '']));
+    }
   }
   return `${lines.join('\r\n')}\r\n`;
 }

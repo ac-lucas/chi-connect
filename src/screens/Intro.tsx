@@ -32,7 +32,7 @@ const SLIDES: { title: string; body: ComponentChildren; placeholder: ComponentCh
   },
   {
     title: 'Find each other by drawing',
-    body: 'Every invite comes with a prompt, like “your shoes.” You both draw it. At the meetup, hold up their drawing and look for yours.',
+    body: 'Every invite comes with a prompt, like “your favorite food.” You both draw it. At the meetup, hold up their drawing and look for yours.',
     placeholder: (
       <span class="intro-pair">
         {swatch(3, 'sandwich', 'heart', 'sm')}
@@ -72,7 +72,7 @@ export function Intro({ hasProfile, onMakeProfile, onExplore }: { hasProfile: bo
     if (moved.current) heading.current?.focus(); // not on first open: the page's own focus handling does that
   }, [at]);
 
-  const touch = useRef<number | null>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
   const slide = SLIDES[at]!;
   const art = ART[at];
 
@@ -84,18 +84,27 @@ export function Intro({ hasProfile, onMakeProfile, onExplore }: { hasProfile: bo
         if (e.key === 'ArrowRight') go(at + 1);
         if (e.key === 'ArrowLeft') go(at - 1);
       }}
-      onTouchStart={(e) => (touch.current = e.touches[0]?.clientX ?? null)}
+      onTouchStart={(e) => {
+        const t = e.touches[0];
+        touch.current = t ? { x: t.clientX, y: t.clientY } : null;
+      }}
       onTouchEnd={(e) => {
-        const x = e.changedTouches[0]?.clientX;
-        if (touch.current === null || x === undefined) return;
-        const dx = x - touch.current;
+        const t = e.changedTouches[0];
+        const s = touch.current;
         touch.current = null;
-        if (Math.abs(dx) > 50) go(dx < 0 ? at + 1 : at - 1);
+        if (!s || !t) return;
+        const dx = t.clientX - s.x;
+        const dy = t.clientY - s.y;
+        // Only a clearly sideways swipe moves slides; scrolling up or down never does.
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 2) go(dx < 0 ? at + 1 : at - 1);
       }}
     >
-      {/* Kept in place (just hidden) on the last slide, so the art doesn't jump up. */}
-      <div class="intro-skip" style={last ? { visibility: 'hidden' } : undefined}>
-        <button type="button" class="button quiet" onClick={onExplore} tabIndex={last ? -1 : undefined} aria-hidden={last ? 'true' : undefined}>
+      {/* Back on the left, Skip on the right, kept in place (just hidden) so the art never jumps. */}
+      <div class="intro-skip">
+        <button type="button" class="button quiet" onClick={() => go(at - 1)} style={at === 0 ? { visibility: 'hidden' } : undefined} tabIndex={at === 0 ? -1 : undefined} aria-hidden={at === 0 ? 'true' : undefined}>
+          Back
+        </button>
+        <button type="button" class="button quiet" onClick={onExplore} style={last ? { visibility: 'hidden' } : undefined} tabIndex={last ? -1 : undefined} aria-hidden={last ? 'true' : undefined}>
           Skip
         </button>
       </div>
@@ -140,11 +149,6 @@ export function Intro({ hasProfile, onMakeProfile, onExplore }: { hasProfile: bo
         ) : (
           <button type="button" class="button" onClick={() => go(at + 1)}>
             Next
-          </button>
-        )}
-        {at > 0 && (
-          <button type="button" class="button quiet" onClick={() => go(at - 1)}>
-            Back
           </button>
         )}
       </div>

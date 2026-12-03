@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { doodleColor } from '../schedule/doodle';
 import { DemoText } from '../ui/DemoText';
+import { CloseButton } from '../ui/CloseButton';
 import type { Connection, Tag } from '../model/types';
 import { NotesSection } from './NotesSection';
 import { approveRequest } from '../relay/protocol';
@@ -103,11 +104,7 @@ export function PersonScreen({ connection: c, myTags, justConnected, relay, prog
 
   return (
     <section class="stack" aria-labelledby="person-heading">
-      <div class="actions">
-        <button type="button" class="button quiet" onClick={onBack}>
-          <span aria-hidden="true">←</span> <span class="visually-hidden">Back to </span>People
-        </button>
-      </div>
+      <CloseButton onClick={onBack} label="Close, back to People" />
       <div>
         <h2 id="person-heading" ref={heading} tabIndex={-1}>
           <DemoText text={name} />

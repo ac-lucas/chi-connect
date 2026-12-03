@@ -54,6 +54,16 @@ describe('planDay', () => {
     expect(planDay([session('10:30', '12:30'), coffee, session('13:15', '14:45')], DAY, 'up-for-it').headsUps).toContainEqual({ kind: 'no-lunch' });
   });
 
+  it('puts no breather straight after lunch with someone: lunch is the break', () => {
+    const lunch: Busy = { id: 'inv-2', start: t('12:35'), end: t('13:20'), kind: 'meetup', meal: true };
+    const plan = planDay([session('11:00', '12:30'), lunch, session('14:00', '15:30')], DAY, 'charged');
+    expect(plan.breaks).toEqual([]);
+    // Any other meetup still gets one after it.
+    const coffee: Busy = { id: 'inv-3', start: t('15:35'), end: t('16:20'), kind: 'meetup' };
+    const after = planDay([session('11:00', '12:30'), lunch, session('14:00', '15:30'), coffee, session('17:00', '18:00')], DAY, 'charged').breaks;
+    expect(after.map((b) => `${b.kind} ${hm(b.start)}`)).toEqual(['breather 16:25']);
+  });
+
   it('busyFrom marks meal invites only', () => {
     const base = { title: 'x', source: 'invite' as const, start: t('12:00'), end: t('13:00') };
     const busy = busyFrom(

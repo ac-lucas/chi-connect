@@ -18,6 +18,8 @@ interface Props {
   relay: Transport | null;
   /** Set during a Recharge block: new invites wait until it ends. */
   heldUntil: number | null;
+  /** Paused on the You tab: invites wait until it's turned off. */
+  paused?: boolean;
   /** After a yes: show the day the meetup is on. */
   onAccepted?: (start: number) => void;
   /** No profile yet: saying yes opens setup first, then comes back here to draw (see `resumeYes`). */
@@ -31,7 +33,7 @@ interface Props {
 const clock = clockTime;
 
 /** Incoming invites with Yes and Not now. Answering no tells nobody. */
-export function InvitesPanel({ invites, items, relay, heldUntil, onAccepted, needsProfile, onYesNeedsProfile, resumeYes, onResumed }: Props) {
+export function InvitesPanel({ invites, items, relay, heldUntil, paused, onAccepted, needsProfile, onYesNeedsProfile, resumeYes, onResumed }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** Saying yes is two steps: draw yours (or skip), then send. */
@@ -54,6 +56,14 @@ export function InvitesPanel({ invites, items, relay, heldUntil, onAccepted, nee
     if (drawingFor) document.getElementById(`yes-${drawingFor}`)?.focus();
   }, [drawingFor]);
 
+  if (paused && invites.length) {
+    return (
+      <p class="card hint" role="status">
+        {invites.length === 1 ? 'An invite is' : `${invites.length} invites are`} waiting. Turn off Pause on the You tab to see{' '}
+        {invites.length === 1 ? 'it' : 'them'}.
+      </p>
+    );
+  }
   if (heldUntil !== null && invites.length) {
     return (
       <p class="card hint" role="status">
