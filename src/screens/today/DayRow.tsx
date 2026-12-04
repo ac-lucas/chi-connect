@@ -13,6 +13,7 @@ import { keepingFocus } from '../../ui/focus';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { HoldUpThumbButton } from '../DoodleCard';
 import { describeSpot } from '../../schedule/spot';
+import { EditInvite } from './EditInvite';
 import { isOnMeetup, meetupOf, PROTECT_LABELS, rowClass, rowEnd, rowGlyph, rowKey, rowKindLabel, rowStart, rowTitle, type InviteRow, type Row } from './rows';
 
 interface Props {
@@ -232,7 +233,7 @@ export function DayRow(props: Props) {
           <span class="visually-hidden">{timeRangeSpoken(rowStart(r), rowEnd(r))}</span>
           {r.kind !== 'invite' && <span class="day-kind"> · {rowKindLabel(r)}</span>}
           {past && <span class="day-kind"> · Ended</span>}
-          {highlighted && <span class="day-kind"> · Just added</span>}
+          {highlighted && <span class="day-kind"> · {r.kind === 'session' ? 'Invite sent' : 'Just added'}</span>}
         </p>
         <p class="day-title">
           <button type="button" class="row-toggle" aria-expanded={open} aria-controls={actionsId} onClick={() => { onSwipe(null); onToggle(); }}>
@@ -284,7 +285,7 @@ export function DayRow(props: Props) {
           <button
             type="button"
             class="button secondary"
-            aria-label={`${inviteLabel} ${r.kind === 'break' ? `to your ${r.brk.kind === 'meal' ? 'lunch' : 'breather'} at ${clock(r.brk.start)}` : `to ${r.kind === 'invite' ? r.item.title : (r as { item: ScheduleItem }).item.title}`}`}
+            aria-label={`${inviteLabel} ${r.kind === 'break' ? (r.brk.kind === 'meal' ? `at ${clock(r.brk.start)}` : `to your breather at ${clock(r.brk.start)}`) : `to ${r.kind === 'invite' ? r.item.title : (r as { item: ScheduleItem }).item.title}`}`}
             onClick={invite}
           >
             {inviteLabel}
@@ -329,6 +330,7 @@ function MeetupActions({ r, relay, onShowShape, open }: { r: InviteRow; relay: T
   return (
     <>
       {canHoldUp(r) && <HoldUpRowButton inv={r.invite!} title={r.item.title} onShowShape={onShowShape} />}
+      {open && outgoing && r.invite && r.invite.status !== 'canceled' && <EditInvite inv={r.invite} title={r.item.title} relay={relay} />}
       {open && (
         <ConfirmButton
           label={outgoing ? 'Call off' : 'Leave'}
@@ -351,6 +353,7 @@ function MergedActions({ session, meetup, relay, onShowShape, open }: { open: bo
   return (
     <>
       {canHoldUp(meetup) && <HoldUpRowButton inv={inv!} title={session.title} onShowShape={onShowShape} />}
+      {open && inv?.outgoing && inv.status !== 'canceled' && <EditInvite inv={inv} title={session.title} relay={relay} />}
       {open && (
         <ConfirmButton
           label="Remove"

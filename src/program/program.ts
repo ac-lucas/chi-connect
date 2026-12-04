@@ -83,8 +83,10 @@ export function timeRangeSpoken(start: number, end: number): string {
   return `${clockTime(start)} to ${clockTime(end)}`;
 }
 
-export function dayLabel(day: number, style: 'short' | 'long' = 'short'): string {
-  return new Date(day).toLocaleDateString(undefined, style === 'short' ? { weekday: 'short', day: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long' });
+export function dayLabel(day: number, style: 'short' | 'medium' | 'long' = 'short'): string {
+  const opts: Intl.DateTimeFormatOptions =
+    style === 'short' ? { weekday: 'short', day: 'numeric' } : style === 'medium' ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long' };
+  return new Date(day).toLocaleDateString(undefined, opts);
 }
 
 const byId = new WeakMap<Program, Map<string, ProgramSession>>();

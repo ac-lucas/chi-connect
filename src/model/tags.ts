@@ -42,6 +42,13 @@ export function resolveTag(text: string): Tag | null {
   return { key: `x:${norm}`, label };
 }
 
+/** Typed text as your own topic, even when it's another name for a known one ("assistive technology"). */
+export function customTag(text: string): Tag | null {
+  const label = cleanText(text, LIMITS.tagLabel);
+  const norm = normalizeTagText(label);
+  return norm ? { key: `x:${norm}`, label } : null;
+}
+
 /** At most 12 topics and the "You're here as" tags, in their order. */
 export function capTags(tags: readonly Tag[]): Tag[] {
   let topics = 0;

@@ -19,7 +19,7 @@ import { RANDOM_ID, randomId } from '../model/ids';
 import type { Connection, Intro, SharedProfile } from '../model/types';
 // The CPace maths (and @noble) loads only when a six-digit code is used: see cpaceMaths below.
 import { ELEMENT_CHARS, isElementText, newSid } from './cpaceText';
-import { parseWireInvite, type WireInvite } from './invites';
+import { parseInviteChange, parseWireInvite, type InviteChange, type WireInvite } from './invites';
 import { decodeDoodle, encodeDoodle } from '../schedule/doodle';
 import { decodeCode, encodeCode, profileFromWire, profileToWire, type ConnectPayload } from '../connect/payload';
 import { helloSecret, isPublicKeyText, newPairKey, pairSecret, PUBLIC_KEY_CHARS } from '../connect/pairing';
@@ -179,6 +179,8 @@ export type PairMessage =
   /** Yes, with the guest's doodle (the sender holds it up to be found). */
   | { t: 'yes'; v: 1; id: string; doodle?: string }
   | { t: 'cancel'; v: 1; id: string }
+  /** The sender changed the place, spot or note of an invite (fields left out are cleared). */
+  | { t: 'update'; v: 1; change: InviteChange }
   /** F14: the program session IDs someone saved, sent only if they chose to share with this person. Empty = stopped sharing. */
   | { t: 'sessions'; v: 1; ids: string[] };
 
@@ -212,6 +214,10 @@ function parsePairMessage(value: unknown): PairMessage | null {
     return d ? { t: 'yes', v: 1, id: msg.id, doodle: encodeDoodle(d) } : { t: 'yes', v: 1, id: msg.id };
   }
   if (msg.t === 'cancel' && typeof msg.id === 'string' && ID.test(msg.id)) return { t: 'cancel', v: 1, id: msg.id };
+  if (msg.t === 'update') {
+    const change = parseInviteChange(msg.change);
+    return change ? { t: 'update', v: 1, change } : null;
+  }
   if (msg.t === 'sessions' && Array.isArray(msg.ids) && msg.ids.length <= MAX_SHARED_SESSIONS) {
     const ids = [...new Set(msg.ids.filter((x): x is string => typeof x === 'string' && SESSION_ID.test(x)))];
     return { t: 'sessions', v: 1, ids };

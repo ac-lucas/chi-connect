@@ -23,6 +23,7 @@ import { useLive } from './ui/useLive';
 import { demoScheduleItems } from './schedule/starter';
 import { announce } from './ui/announce';
 import { Announcer } from './ui/Announcer';
+import { mayLeave, setLeaveGuard } from './ui/leaveGuard';
 
 type Tab = 'today' | 'people' | 'me';
 type Screen =
@@ -84,6 +85,8 @@ export function App() {
   const [todayDay, setTodayDay] = useState<number | null>(null);
   // Something just added (an invite you sent): Today points it out once.
   const [highlight, setHighlight] = useState<string | null>(null);
+  /** The person page last opened from People, so closing it puts focus back on their row. */
+  const [lastPerson, setLastPerson] = useState<string | null>(null);
   const [pendingCode, setPendingCode] = useState<string | undefined>(takeCodeFromLink);
   const [loadError, setLoadError] = useState(false);
   const { program, failed: programFailed } = useProgram();
@@ -146,6 +149,7 @@ export function App() {
   function setScreen(s: Screen) {
     const depth: number = history.state?.drawbridgeDepth ?? 0;
     if (s.kind === 'tabs') {
+      setLeaveGuard(null); // closing on purpose (Save, Cancel, Close): don't ask about unsaved changes
       if (depth > 0) history.go(-depth); // the popstate that follows sets the tabs too
       setScreenState(s);
       return;
@@ -161,7 +165,11 @@ export function App() {
       // Back to the tabs entry: close the screen. Forward onto a screen's entry: its content isn't kept, so go
       // straight back to the tabs.
       if (e.state?.drawbridgeDepth) history.back();
-      else setScreenState({ kind: 'tabs' });
+      else if (!mayLeave()) history.pushState({ drawbridgeDepth: 1 }, ''); // unsaved changes, and they chose to stay
+      else {
+        setLeaveGuard(null);
+        setScreenState({ kind: 'tabs' });
+      }
     };
     window.addEventListener('popstate', onPop);
     // Escape closes an open screen too, the same way Back does. Something that handled it first (a full-screen
@@ -405,7 +413,12 @@ export function App() {
         connections={connections}
         myTags={profile.tags}
         onConnect={() => setScreen({ kind: 'connect' })}
-        onOpen={(id) => setScreen({ kind: 'person', id })}
+        onOpen={(id) => {
+          setLastPerson(id);
+          setScreen({ kind: 'person', id });
+        }}
+        returnTo={lastPerson}
+        onReturned={() => setLastPerson(null)}
         onOpenToMeet={() => {
           goTab('today');
           setOpenToMeetNext(true);

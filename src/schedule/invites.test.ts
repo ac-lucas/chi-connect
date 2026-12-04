@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomId } from '../model/ids';
 import type { Connection } from '../model/types';
-import { parseWireInvite } from '../relay/invites';
+import { parseInviteChange, parseWireInvite } from '../relay/invites';
 import { getInvite, listAllSchedule, putConnection, resetDatabaseForTests } from '../storage/db';
 import { decodeDoodle, encodeDoodle, generateDoodle } from './doodle';
 import { acceptInvite, addPeopleToInvite, cancelInvite, declineInvite, handleInviteMessage, pendingIncoming, sendInvite } from './invites';
@@ -50,6 +50,22 @@ describe('receiving invites', () => {
     const [got] = await pendingIncoming();
     expect(got?.senderName).toBe('Sam');
     expect(got?.fromConnectionId).toBe(sam.id);
+  });
+
+  it('only the sender can change an invite, and the change is checked', async () => {
+    const sam = conn('Sam');
+    const eve = conn('Eve');
+    const w = parseWireInvite(wire())!;
+    await handleInviteMessage(sam, { t: 'invite', v: 1, invite: w }, Date.now());
+    const change = parseInviteChange({ id: w.id, place: 'Courtyard', spot: { row: 'back', side: 'left' }, note: 'x'.repeat(500) })!;
+    expect(change.note?.length).toBeLessThanOrEqual(140);
+    expect(parseInviteChange({ id: 'not an id' })).toBeNull();
+    expect(await handleInviteMessage(eve, { t: 'update', v: 1, change }, Date.now())).toBeNull();
+    expect((await getInvite(w.id))?.place).toBe('Lunch hall');
+    expect(await handleInviteMessage(sam, { t: 'update', v: 1, change }, Date.now())).toBe('changed');
+    const got = await getInvite(w.id);
+    expect(got?.place).toBe('Courtyard');
+    expect(describeSpot(got?.meetingSpot)).toBeTruthy();
   });
 
   it('only the sender can cancel an invite', async () => {

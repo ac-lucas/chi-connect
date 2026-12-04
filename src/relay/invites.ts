@@ -54,3 +54,25 @@ export function parseWireInvite(v: unknown): WireInvite | null {
   if (isPromptKey(o.prompt)) out.prompt = o.prompt;
   return out;
 }
+
+/** What the person who sent an invite can change afterwards: the place, the spot in the room and the note. */
+export interface InviteChange {
+  id: string;
+  place?: string;
+  spot?: MeetingSpot;
+  note?: string;
+}
+
+/** An invite change on arrival: untrusted, so checked and size-limited like the invite itself. Empty fields clear. */
+export function parseInviteChange(v: unknown): InviteChange | null {
+  const o = v as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object' || typeof o.id !== 'string' || !ID.test(o.id)) return null;
+  const out: InviteChange = { id: o.id };
+  const place = cleanText(o.place, LIMITS_INVITE.place);
+  if (place) out.place = place;
+  const spot = cleanSpot(o.spot);
+  if (spot) out.spot = spot;
+  const note = cleanText(o.note, LIMITS_INVITE.note);
+  if (note) out.note = note;
+  return out;
+}

@@ -161,7 +161,7 @@ export function ShowMine({ profile, relay }: Props) {
               <span class="visually-hidden">Your code: {six.code.split('').join(' ')}</span>
             </p>
             <p class="hint">
-              They type it under “Use theirs”. Works once, for{' '}
+              They type it under “Use theirs”. The code works once, for{' '}
               <span aria-hidden="true">
                 {mins}:{String(secs).padStart(2, '0')} more
               </span>
@@ -192,6 +192,7 @@ export function ShowMine({ profile, relay }: Props) {
           <div class="qr-wrap">
             <QrCode text={link} label={`Your QR code. It works until ${until}.`} />
           </div>
+          {until && <p class="hint">The QR code lasts longer than the six-digit code: until {until}.</p>}
           {leftOut.length > 0 && <p class="hint">Left out to keep the code easy to scan: {leftOut.join(', ')}.</p>}
           <div class="actions">
             <button type="button" class="button secondary" onClick={shareLink}>

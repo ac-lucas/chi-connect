@@ -65,9 +65,13 @@ export function InvitesPanel({ invites, items, relay, heldUntil, paused, onAccep
     );
   }
   if (heldUntil !== null && invites.length) {
+    // Only what's still on after the break counts as waiting; anything over by then is just said once, quietly.
+    const waiting = invites.filter((i) => i.end > heldUntil).length;
+    const missed = invites.length - waiting;
     return (
       <p class="card hint" role="status">
-        {invites.length === 1 ? 'Something is' : `${invites.length} things are`} waiting for you after {clock(heldUntil)}.
+        {waiting > 0 && <>{waiting === 1 ? 'Something is' : `${waiting} things are`} waiting for you after {clock(heldUntil)}. </>}
+        {missed > 0 && <>{missed === 1 ? 'One invite was' : `${missed} invites were`} during your break, so {missed === 1 ? 'it’s' : 'they’re'} already over by then.</>}
       </p>
     );
   }
@@ -147,7 +151,7 @@ export function InvitesPanel({ invites, items, relay, heldUntil, paused, onAccep
           <article key={i.id} data-row class="card stack invite" aria-labelledby={`inv-${i.id}`}>
             <div>
               <h4 id={`inv-${i.id}`} class="invite-title">
-                <span aria-hidden="true">{KIND_INFO[i.kind].glyph} </span>
+                <span class="invite-glyph" aria-hidden="true" role="presentation">{KIND_INFO[i.kind].glyph} </span>
                 {KIND_INFO[i.kind].label} with <DemoText text={i.senderName} />
               </h4>
               <p class="day-time">

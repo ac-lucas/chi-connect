@@ -123,7 +123,7 @@ export function MeScreen({ profile, onEdit, onCatchUp, onRecap, onIntro, program
         {confirmWipe ? (
           <div class="card stack" role="group" aria-labelledby="wipe-q">
             <p id="wipe-q">
-              Delete your profile, people, notes, follow-ups, day plan and invites from this phone? This can’t be undone.
+              Delete your profile, people, notes, follow-ups, day plan and invites from this device? This can’t be undone.
               Nobody is told. Anything waiting for you on the relay is encrypted and deletes itself within a day.
             </p>
             {wipeFailed && (
@@ -148,7 +148,7 @@ export function MeScreen({ profile, onEdit, onCatchUp, onRecap, onIntro, program
         ) : (
           <div class="actions">
             <button type="button" class="button danger-text" ref={wipeOpener} onClick={() => setConfirmWipe(true)}>
-              Delete everything on this phone
+              Delete everything on this device
             </button>
           </div>
         )}

@@ -201,7 +201,7 @@ export function PersonScreen({ connection: c, myTags, justConnected, relay, prog
               <ul class="both">
                 {both.slice(0, 8).map((s) => (
                   <li key={s.id}>
-                    {s.title} <span class="muted">· {dayLabel(s.start)} {timeRange(s.start, s.end)}</span>
+                    {s.title} <span class="muted">· {dayLabel(s.start, 'medium')}, {timeRange(s.start, s.end)}</span>
                   </li>
                 ))}
               </ul>

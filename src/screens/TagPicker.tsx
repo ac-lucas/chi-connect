@@ -1,7 +1,7 @@
 import { Fragment } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { COMMUNITY_TAGS } from '../data/tags';
-import { isCommunityTag, knownTag, resolveTag, searchKnownTags } from '../model/tags';
+import { customTag, isCommunityTag, knownTag, normalizeTagText, resolveTag, searchKnownTags } from '../model/tags';
 import { LIMITS } from '../model/text';
 import type { Tag } from '../model/types';
 import { keepingFocus } from '../ui/focus';
@@ -113,7 +113,12 @@ export function TagPicker({ value, onChange }: Props) {
               // Add exactly what was typed: a known topic (or alias) if it matches one, otherwise a custom topic.
               // Never fall back to the first suggestion, which can be a different topic (or anything, on an empty box).
               if (!typed) return;
-              if (selected.has(typed.key)) {
+              // Another name for a topic you already have: keep what they typed as their own topic.
+              const own = selected.has(typed.key) && normalizeTagText(query) !== normalizeTagText(typed.label) ? customTag(query) : null;
+              if (own && !selected.has(own.key) && !full) {
+                add(own);
+                setQuery('');
+              } else if (selected.has(typed.key)) {
                 announce(`${typed.label} is already one of your topics.`);
               } else if (!full) {
                 add(typed);

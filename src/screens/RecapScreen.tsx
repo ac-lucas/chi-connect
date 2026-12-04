@@ -34,7 +34,7 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
         const busy = busyFrom(onDay(items, d), mealInvites);
         breathers += planDay(busy, d, levelForDay(energyDays, d, pDays).level, undefined, skipped).breaks.filter((b) => b.end < Date.now()).length;
       }
-      setRecap(buildRecap(program, items, invites, await listConnections(), await listCatchUp(), breathers));
+      setRecap(buildRecap(program, items, invites, await listConnections(), await listCatchUp(), breathers, Date.now()));
     })();
   }, [program]);
 
@@ -56,7 +56,7 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
       </h2>
       {!recap ? (
         <p class="muted">Putting it together…</p>
-      ) : recap.sessions === 0 ? (
+      ) : recap.sessions === 0 && recap.planned === 0 ? (
         <div class="card stack">
           <p class="lede">Nothing to wrap yet.</p>
           <p>Save some sessions and this fills up as the week goes on.</p>
@@ -68,7 +68,13 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
             <li class="recap-stat">
               <span class="recap-num">{recap.sessions}</span> {recap.sessions === 1 ? 'session' : 'sessions'}, {recap.days}{' '}
               {recap.days === 1 ? 'day' : 'days'}
+              {recap.planned > 0 ? ' so far' : ''}
             </li>
+            {recap.planned > 0 && (
+              <li class="recap-stat">
+                <span class="recap-num">{recap.planned}</span> still to come
+              </li>
+            )}
             {recap.wildcards.length > 0 && (
               <li class="recap-stat">
                 <span class="recap-num">{recap.wildcards.length}</span> {recap.wildcards.length === 1 ? 'wildcard' : 'wildcards'}
@@ -147,7 +153,7 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
       <section class="stack" aria-labelledby="take-heading">
         <h3 id="take-heading" class="section-label">Take it with you</h3>
         <p>
-          <strong>Export what you want to keep.</strong> Drawbridge keeps everything only on this phone, and browsers can clear a
+          <strong>Export what you want to keep.</strong> Drawbridge keeps everything only on this device, and browsers can clear a
           site’s data after a while without a visit. Nothing is backed up anywhere else.
         </p>
         <div class="actions">

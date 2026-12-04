@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'preact/hooks';
-import { randomId } from '../model/ids';
+import { savedId } from '../schedule/starter';
 import type { Connection, EnergyLevel, ScheduleItem } from '../model/types';
 import { atMinutes, dayKey, nextDay, onDay, sessionById, timeRange, timeRangeSpoken, clockTime } from '../program/program';
 import type { Program } from '../program/types';
@@ -19,6 +19,8 @@ interface Props {
   items: ScheduleItem[];
   connections: Connection[];
   level: EnergyLevel;
+  /** Whether that level was picked for the day, or is only the day's starting suggestion. */
+  levelSet: boolean;
   /** The day's planned lunch and breathers: lunch counts as busy when looking for a free stretch. */
   breaks: PlannedBreak[];
   /** Midnight of the day being shown. */
@@ -38,7 +40,7 @@ const clock = clockTime;
  * (The after-session nudges, F16 and F24, were removed Dec 4, 2026.) Quiet mode and snooze (F18) apply to everything
  * except clashes, which are about your own plan. Nothing shows during a session or protected time.
  */
-export function SuggestionsPanel({ ready, program, items, connections, level, breaks, day, isToday, now, myTopics, onInvite }: Props) {
+export function SuggestionsPanel({ ready, program, items, connections, level, levelSet, breaks, day, isToday, now, myTopics, onInvite }: Props) {
   const settings = useLive(
     async () => ({ dismissed: (await getSetting('dismissed')) ?? [], quiet: !!(await getSetting('quietMode')), snoozeUntil: (await getSetting('snoozeUntil')) ?? 0 }),
     ['settings'],
@@ -94,7 +96,7 @@ export function SuggestionsPanel({ ready, program, items, connections, level, br
     if (added.current === s.id || saved.some((x) => x.programSessionId === s.id)) return;
     added.current = s.id;
     try {
-      await putScheduleItem({ id: randomId(), type: 'session', source: 'user', programSessionId: s.id, title: s.title, place: s.room, start: s.start, end: s.end, fromWildcard: true });
+      await putScheduleItem({ id: savedId(s.id), type: 'session', source: 'user', programSessionId: s.id, title: s.title, place: s.room, start: s.start, end: s.end, fromWildcard: true });
       announce(`Added ${s.title}. Enjoy the detour.`);
     } catch {
       added.current = null; // didn't save: let them try again
@@ -139,7 +141,8 @@ export function SuggestionsPanel({ ready, program, items, connections, level, br
       {wildcard && (
         <div data-row class="card stack suggestion wildcard">
           <p>
-            <strong>Wildcard.</strong> You’re {level === 'charged' ? 'Charged' : 'up for it'} and free{' '}
+            <strong>Wildcard.</strong>{' '}
+            {levelSet ? `You’re ${level === 'charged' ? 'Charged' : 'up for it'} and free` : `Looks like ${level === 'charged' ? 'a Charged' : 'an Up for it'} day, and you’re free`}{' '}
             {wildcard.gap.start <= now + MIN ? 'now' : `from ${clock(wildcard.gap.start)}`}
             {wildcard.gap.end < lastEnd ? ` until ${clock(wildcard.gap.end)}` : ' for the rest of the day'}.{' '}
             {wildcard.near ? (

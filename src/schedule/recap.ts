@@ -8,6 +8,8 @@ import type { Program } from '../program/types';
 export interface Recap {
   days: number;
   sessions: number;
+  /** Saved sessions that haven't started yet (not counted in `sessions` or `days`). */
+  planned: number;
   topics: { label: string; count: number }[];
   wildcards: string[];
   meetups: number;
@@ -25,8 +27,11 @@ export function buildRecap(
   connections: Connection[],
   catchUp: CatchUpItem[],
   breathersTaken: number,
+  /** Only sessions that have started count as done; later ones are "still to come". Default: all of them. */
+  now = Infinity,
 ): Recap {
-  const sessions = items.filter((i) => i.type === 'session');
+  const saved = items.filter((i) => i.type === 'session');
+  const sessions = saved.filter((i) => i.start <= now);
   const topicCounts = new Map<string, number>();
   for (const s of sessions) {
     const ps = sessionById(p, s.programSessionId);
@@ -40,6 +45,7 @@ export function buildRecap(
   return {
     days: new Set(sessions.map((s) => new Date(s.start).toDateString())).size,
     sessions: sessions.length,
+    planned: saved.length - sessions.length,
     topics,
     wildcards: sessions.filter((s) => s.fromWildcard).map((s) => s.title),
     meetups,

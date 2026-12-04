@@ -76,6 +76,8 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
   const setDay = (d: number) => onDayChange(d);
 
   const [protecting, setProtecting] = useState(false);
+  /** Opened from Take a break: it starts now, even during a session. */
+  const [breakNow, setBreakNow] = useState(false);
   /** The + Add menu at the top: sessions, or protected time. */
   const [adding, setAdding] = useState(false);
   const addBtn = useRef<HTMLButtonElement>(null);
@@ -277,6 +279,8 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
         <h2 id="today-heading" ref={heading} tabIndex={-1}>
           {day === today ? 'Today' : dayLabel(day, 'long')}
         </h2>
+        {/* The tab is "Today", but the page title says which day is showing. */}
+        <DayTitle label={day === today ? null : dayLabel(day, 'long')} />
         <p class="muted">{day === today ? dayLabel(day, 'long') : 'Planning ahead'}</p>
       </div>
       {/* Opened on tomorrow because today is over: say so plainly, with a way back. */}
@@ -298,6 +302,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
           type="button"
           class="button secondary add-btn"
           ref={addBtn}
+          aria-label="Add to your day"
           aria-expanded={adding || protecting}
           aria-controls="add-menu"
           onClick={() => {
@@ -307,13 +312,27 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
         >
           <span aria-hidden="true">+</span> Add
         </button>
+        {/* Straight to protecting time, from now: for when you need a break more than a plan. */}
+        {day === today && upcoming && !protecting && (
+          <button
+            type="button"
+            class="button secondary"
+            onClick={() => {
+              setAdding(false);
+              setBreakNow(true);
+              setProtecting(true);
+            }}
+          >
+            Take a break
+          </button>
+        )}
       </div>
       {adding && !protecting && (
         <div class="actions add-menu" id="add-menu" role="group" aria-label="Add to this day">
           <button type="button" class="button secondary" onClick={() => { setAdding(false); onAddSessions(day); }}>
             Sessions
           </button>
-          <button type="button" class="button secondary" onClick={() => { setAdding(false); setProtecting(true); }}>
+          <button type="button" class="button secondary" onClick={() => { setAdding(false); setBreakNow(false); setProtecting(true); }}>
             A break for yourself
           </button>
         </div>
@@ -322,6 +341,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
         <div id="add-menu">
           <ProtectForm
             day={day}
+            startNow={breakNow}
             sessions={dayItems.filter((i) => i.type === 'session' || i.type === 'invite')}
             onAdd={async (from, minutes) => {
               await addProtected('recharge', from, minutes);
@@ -335,7 +355,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
       {lastDay && (
         <div class="card stack export-reminder">
           <p>
-            <strong>Last day.</strong> Export your people and follow-ups before you go: this phone won’t keep them forever.
+            <strong>Last day.</strong> Export your people and follow-ups before you go: this device won’t keep them forever.
           </p>
           <div class="actions">
             <button type="button" class="button secondary" onClick={onRecap}>
@@ -366,7 +386,8 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
       )}
 
       <InvitesPanel
-        invites={incoming}
+        key={`invites-${day}`}
+        invites={day === today ? incoming : incoming.filter((i) => startOfDay(i.start) === day)}
         items={items}
         relay={relay}
         heldUntil={holding ? holding.end : null}
@@ -384,6 +405,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
         items={items}
         connections={connections}
         level={dayLevel}
+        levelSet={energySet}
         breaks={plan.breaks}
         day={day}
         isToday={day === today}
@@ -441,7 +463,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
         )}
       </section>
 
-      {upcoming && <SimulateInvite connections={connections} nextBreak={nextBreak} heldUntil={holding ? holding.end : null} paused={paused} />}
+      {upcoming && <SimulateInvite key={`simulate-${day}`} connections={connections} nextBreak={nextBreak} heldUntil={holding ? holding.end : null} paused={paused} />}
 
       {openFor && (
         <OpenToMeetView
@@ -472,4 +494,17 @@ function NowLine({ now }: { now: number }) {
       <span class="now-time">Now · {clock(now)}</span>
     </li>
   );
+}
+
+/** Sets the browser tab title to the day being planned (e.g. "Saturday, December 5 · Drawbridge"), back to Today after. */
+function DayTitle({ label }: { label: string | null }) {
+  useEffect(() => {
+    if (!label) return;
+    const before = document.title;
+    document.title = `${label} · Drawbridge`;
+    return () => {
+      document.title = before;
+    };
+  }, [label]);
+  return null;
 }

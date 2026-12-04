@@ -18,6 +18,7 @@ import {
   type Point,
 } from '../schedule/doodle';
 import { HoldUpButton, HoldUpDialog } from './HoldUpDialog';
+import { announce } from '../ui/announce';
 
 const STROKE = 9;
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -106,6 +107,8 @@ export function DoodlePad({ prompt, onChange }: { prompt: string; onChange: (enc
     setStrokes(next);
     onChange(next.length ? encodeDoodle(next) : null);
   };
+  // What was on the pad before "Make one for me": Undo brings it back instead of picking the made one apart.
+  const beforePick = useRef<Point[][]>([]);
 
   const at = (e: PointerEvent): Point => {
     const r = pad.current!.getBoundingClientRect();
@@ -183,13 +186,31 @@ export function DoodlePad({ prompt, onChange }: { prompt: string; onChange: (enc
       )}
       {/* Undo and Clear appear with the first line; their space is kept, so nothing below jumps. */}
       <div class="actions pad-actions">
-        <button type="button" class="button quiet" hidden={!strokes.length} onClick={() => commit(strokes.slice(0, -1))}>
+        <button
+          type="button"
+          class="button quiet"
+          hidden={!strokes.length}
+          onClick={() => {
+            if (!picked) return commit(strokes.slice(0, -1));
+            const back = beforePick.current;
+            beforePick.current = [];
+            commit(back);
+            if (back.length) announce('Your drawing is back.');
+          }}
+        >
           Undo
         </button>
-        <button type="button" class="button quiet" hidden={!strokes.length} onClick={() => commit([])}>
+        <button type="button" class="button quiet" hidden={!strokes.length} onClick={() => ((beforePick.current = []), commit([]))}>
           Clear
         </button>
-        <button type="button" class="button quiet" onClick={() => commit(makeForMe().map((s) => [...s]))}>
+        <button
+          type="button"
+          class="button quiet"
+          onClick={() => {
+            if (!picked) beforePick.current = strokes;
+            commit(makeForMe().map((s) => [...s]));
+          }}
+        >
           Make one for me
         </button>
       </div>

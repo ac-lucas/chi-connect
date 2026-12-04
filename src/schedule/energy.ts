@@ -20,7 +20,7 @@ export interface EnergyInfo {
 export const ENERGY: Record<EnergyLevel, EnergyInfo> = {
   steady: {
     level: 'steady',
-    label: 'Steady',
+    label: 'Low battery',
     glyph: '☾',
     line: 'Sessions first, easy pace, longer breathers.',
     breather: 30,

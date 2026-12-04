@@ -1,4 +1,5 @@
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { setLeaveGuard } from '../ui/leaveGuard';
 import { CloseButton } from '../ui/CloseButton';
 import { checkDraft, toSharedProfile, type DraftErrors, type DraftField, type ProfileDraft } from '../model/profile';
 import { LIMITS } from '../model/text';
@@ -22,7 +23,7 @@ const SHARE_LABELS: Record<keyof ShareChoices, string> = {
   company: 'Company or organization',
   city: 'City',
   links: 'Links',
-  tags: 'Topics',
+  tags: 'Topics and what you’re here as',
 };
 
 export function ProfileEditor({ initial, mode, onSave, onCancel, reason }: Props) {
@@ -34,6 +35,12 @@ export function ProfileEditor({ initial, mode, onSave, onCancel, reason }: Props
   const heading = useScreenHeading<HTMLHeadingElement>();
 
   const set = <K extends keyof ProfileDraft>(key: K, value: ProfileDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  // Back or Escape with unsaved changes asks first (the Close and Cancel buttons say "without saving" already).
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  useEffect(() => {
+    setLeaveGuard(dirty && !saving ? () => window.confirm('Leave without saving your changes?') : null);
+    return () => setLeaveGuard(null);
+  }, [dirty, saving]);
   const errorProps = (field: DraftField) =>
     errors[field] ? { 'aria-invalid': true as const, 'aria-describedby': `${field}-error` } : {};
   const errorText = (field: DraftField) =>

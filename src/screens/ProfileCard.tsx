@@ -1,4 +1,5 @@
 import type { SharedProfile } from '../model/types';
+import { isCommunityTag } from '../model/tags';
 
 /** Shows a profile as another person would see it. All text is rendered as text, never as HTML. */
 /** `hideName`: the name is already the screen's title, so the card shows the rest without repeating it. */
@@ -18,9 +19,13 @@ export function ProfileCard({ profile, headingLevel = 3, hideName = false, compa
           {line && <p class="muted">{line}</p>}
         </div>
       )}
-      {profile.tags && profile.tags.length > 0 && (
+      {/* "You're here as" (Student, Here solo…) on its own line, apart from topics. */}
+      {profile.tags && profile.tags.some(isCommunityTag) && (
+        <p class="muted">Here as: {profile.tags.filter(isCommunityTag).map((t) => t.label).join(', ')}</p>
+      )}
+      {profile.tags && profile.tags.some((t) => !isCommunityTag(t)) && (
         <ul class="chips" aria-label="Topics">
-          {profile.tags.map((t) => (
+          {profile.tags.filter((t) => !isCommunityTag(t)).map((t) => (
             <li key={t.key} class="chip static">
               {t.label}
             </li>

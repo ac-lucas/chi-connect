@@ -12,7 +12,7 @@ export function holdsInvites(i: ScheduleItem, now = Date.now()): boolean {
   return i.type === 'protected' && i.protectedKind === 'recharge' && i.start <= now && i.end > now;
 }
 
-import { deleteInvite, deleteScheduleItem, getConnection, getInvite, listInvites, putInvite, putScheduleItem } from '../storage/db';
+import { deleteInvite, deleteScheduleItem, getConnection, getInvite, listAllSchedule, listInvites, putInvite, putScheduleItem } from '../storage/db';
 
 export const KIND_INFO: Record<InviteKind, { label: string; glyph: string; line: (i: { sessionTitle?: string; place?: string }) => string }> = {
   meal: { label: 'Lunch', glyph: '◒', line: (i) => (i.place ? `Lunch at ${i.place}.` : 'Lunch together.') },
@@ -214,6 +214,15 @@ export async function handleInviteMessage(c: Connection, msg: Exclude<PairMessag
     });
     return 'new';
   }
+  if (msg.t === 'update') {
+    // Only from the person who sent it, to an invite still open here.
+    const inv = await getInvite(msg.change.id);
+    if (!inv || inv.outgoing || inv.fromConnectionId !== c.id || inv.status === 'declined' || inv.status === 'canceled') return null;
+    await putInvite({ ...inv, place: msg.change.place, meetingSpot: msg.change.spot, note: msg.change.note });
+    const item = (await listAllSchedule()).find((x) => x.id === `inv-${inv.id}`);
+    if (item) await putScheduleItem({ ...item, place: msg.change.place });
+    return 'changed';
+  }
   const inv = await getInvite(msg.id);
   if (!inv) return null;
   if (msg.t === 'yes') {
@@ -228,6 +237,30 @@ export async function handleInviteMessage(c: Connection, msg: Exclude<PairMessag
   await putInvite({ ...inv, status: 'canceled' });
   await deleteScheduleItem(`inv-${inv.id}`);
   return 'changed';
+}
+
+/**
+ * Change the place, spot or note of an invite you sent. Everyone invited who hasn't been told it's off gets the change
+ * (demo people just have it changed). Returns the people it couldn't reach, so the screen can say so.
+ */
+export async function updateInvite(relay: Transport | null, inv: Invite, change: { place?: string; spot?: MeetingSpot; note?: string }): Promise<Connection[]> {
+  if (!inv.outgoing || inv.status === 'canceled') return [];
+  const next: Invite = { ...inv, place: change.place, meetingSpot: change.spot, note: change.note };
+  await putInvite(next);
+  const item = (await listAllSchedule()).find((x) => x.id === `inv-${inv.id}`);
+  if (item && inv.kind !== 'sit-together' && inv.kind !== 'walk-over') await putScheduleItem({ ...item, place: change.place });
+  const failed: Connection[] = [];
+  for (const id of inv.recipientIds) {
+    const c = await getConnection(id);
+    if (!c || c.demo) continue;
+    try {
+      if (!relay) throw new Error('no-relay');
+      await sendPairMessage(relay, c, { t: 'update', v: 1, change: { id: inv.id, place: change.place, spot: change.spot, note: change.note } }, ttlFor(inv.start, Date.now()));
+    } catch {
+      if (c) failed.push(c);
+    }
+  }
+  return failed;
 }
 
 /**
