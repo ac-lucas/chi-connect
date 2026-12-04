@@ -1,13 +1,12 @@
-import { useEffect, useMemo } from 'preact/hooks';
-import { pickLine } from '../data/icebreakers';
+import { useMemo } from 'preact/hooks';
 import { randomId } from '../model/ids';
 import type { Connection, EnergyLevel, ScheduleItem } from '../model/types';
 import { atMinutes, dayKey, nextDay, onDay, sessionById, timeRange, timeRangeSpoken, clockTime } from '../program/program';
 import type { Program } from '../program/types';
 import { busyFrom, type Busy, type PlannedBreak } from '../schedule/breaks';
 import { alsoGoing, namesList } from '../schedule/overlap';
-import { findClashes, freeGaps, inSomething, pickWildcard, recentlyEnded, topicLine } from '../schedule/suggest';
-import { deleteScheduleItem, dismiss, getSetting, putCatchUp, putScheduleItem, setSetting } from '../storage/db';
+import { findClashes, freeGaps, inSomething, pickWildcard } from '../schedule/suggest';
+import { deleteScheduleItem, dismiss, getSetting, putCatchUp, putScheduleItem } from '../storage/db';
 import { announce } from '../ui/announce';
 import { keepingFocus } from '../ui/focus';
 import { useLive } from '../ui/useLive';
@@ -29,13 +28,12 @@ interface Props {
   onInvite: (d: InviteDraft) => void;
 }
 
-const NUDGE_CAP: Record<EnergyLevel, number> = { steady: 2, 'up-for-it': 3, charged: 5 };
 const MIN = 60_000;
 const clock = clockTime;
 
 /**
- * Suggestions for the day: a clash to settle (F23) or a nudge with an icebreaker (F16, F17),
- * and a wildcard session (F15) when energy is Charged or Up for it. Quiet mode, snooze and the daily cap (F18) apply to everything
+ * Suggestions for the day: a clash to settle (F23) and a wildcard session (F15) when energy is Charged or Up for it.
+ * (The after-session nudges, F16 and F24, were removed Dec 4, 2026.) Quiet mode and snooze (F18) apply to everything
  * except clashes, which are about your own plan. Nothing shows during a session or protected time.
  */
 export function SuggestionsPanel({ program, items, connections, level, breaks, day, isToday, now, myTopics, onInvite }: Props) {
@@ -48,7 +46,6 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
   const saved = items.filter((i) => i.type === 'session');
   const daySaved = onDay(saved, day);
   const quietNow = quiet || snoozeUntil > now || (isToday && inSomething(items, now));
-  const seenToday = dismissed.filter((k) => k.startsWith(`seen:${dayKey(now)}:`)).length;
 
   async function hide(key: string, message?: string) {
     await dismiss(key);
@@ -63,18 +60,6 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
     await deleteScheduleItem(other.id);
     announce(`Kept ${keepIt.title}. ${other.title} is in Catch up later${s?.papers?.length ? ', with its papers' : ''}.`);
   }
-
-  // F16: a session just ended. (F24 talk about the talk was removed Dec 4, 2026.)
-  const ended = isToday ? recentlyEnded(saved, now) : null;
-  const endedSession = ended && sessionById(program, ended.programSessionId);
-  const nudgeKey = ended ? `nudge:${ended.id}` : '';
-  const seenKey = ended ? `seen:${dayKey(now)}:${ended.id}` : '';
-  // Under the daily cap, or this one already counted (it was shown): counting it must not hide it again.
-  const underCap = seenToday < NUDGE_CAP[level] || (!!seenKey && dismissed.includes(seenKey));
-  const showNudge = !!ended && !dismissed.includes(nudgeKey) && !quietNow && underCap;
-  useEffect(() => {
-    if (showNudge && seenKey && !dismissed.includes(seenKey)) void dismiss(seenKey); // counts towards the daily cap
-  }, [showNudge, seenKey]);
 
   // F15: wildcard, today or a day ahead. Charged: up to two a day, in any free half hour. Up for it: one now and
   // then, only in a free hour or more. Steady: none. "Not today" hides them for that day.
@@ -106,23 +91,7 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
     announce(`Added ${s.title}. Enjoy the detour.`);
   }
 
-  async function snooze() {
-    await setSetting('snoozeUntil', Date.now() + 60 * MIN);
-    announce('Snoozed for an hour.');
-  }
-
-  const controls = (key: string) => (
-    <div class="actions">
-      <button type="button" class="button quiet" onClick={() => void keepingFocus(() => hide(key, 'Got it.'))}>
-        Not now
-      </button>
-      <button type="button" class="button quiet" onClick={() => void snooze()}>
-        Snooze 1 hour
-      </button>
-    </div>
-  );
-
-  if (!clash && !showNudge && !wildcard) return null;
+  if (!clash && !wildcard) return null;
 
   return (
     <section class="stack" aria-label="Suggestions">
@@ -156,18 +125,6 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
         </div>
       )}
 
-      {showNudge && ended && (
-        <div data-row class="card stack suggestion">
-          <p>
-            <strong>{ended.title}</strong> just ended.
-            {endedSession && topicLine(program, endedSession) ? ` ${topicLine(program, endedSession)}` : ''}
-          </p>
-          <p>
-            If you get chatting on the way out: <em>{pickLine('after-talk', ended.id)}</em>
-          </p>
-          {controls(nudgeKey)}
-        </div>
-      )}
 
       {wildcard && (
         <div data-row class="card stack suggestion wildcard">

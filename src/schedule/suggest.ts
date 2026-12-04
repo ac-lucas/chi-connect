@@ -1,5 +1,5 @@
-// Tier-2 suggestions, all pure: wildcard sessions (F15), clashes for Catch up later (F23), talk about the talk
-// (F24) and session-aware nudges (F16). Nothing here stores, sends or decides on its own; the UI shows at most
+// Tier-2 suggestions, all pure: wildcard sessions (F15) and clashes for Catch up later (F23). The after-session
+// nudges (F16, F24) were removed Dec 4, 2026. Nothing here stores, sends or decides on its own; the UI shows at most
 // one card of each kind and every card can be dismissed.
 import { knownTagById } from '../model/tags';
 import type { ScheduleItem } from '../model/types';
@@ -76,22 +76,8 @@ export function findClashes(saved: ScheduleItem[]): [ScheduleItem, ScheduleItem]
   return out;
 }
 
-/** The saved session that ended most recently, within the last `windowMinutes` (F16, F24). */
-export function recentlyEnded(saved: ScheduleItem[], now: number, windowMinutes = 25): ScheduleItem | null {
-  const done = saved.filter((x) => x.type === 'session' && x.end <= now && now - x.end <= windowMinutes * MIN).sort((a, b) => b.end - a.end);
-  return done[0] ?? null;
-}
-
 /** True when `now` is inside a saved session or protected block: nudges never interrupt those. */
 export function inSomething(items: ScheduleItem[], now: number): boolean {
   return items.some((i) => i.start <= now && i.end > now && (i.type === 'session' || i.type === 'protected' || i.type === 'invite'));
 }
 
-/** A line about a session's topic that is true of the program data: a real count, never a guess about people. */
-export function topicLine(p: Program, session: Pick<ProgramSession, 'topics'>): string | null {
-  const t = session.topics[0];
-  if (!t) return null;
-  const n = p.sessions.filter((s) => s.topics.includes(t)).length;
-  if (n < 2) return null;
-  return `${labelOf(t)} comes up in ${n} sessions in this program.`;
-}

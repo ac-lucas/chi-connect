@@ -36,8 +36,8 @@ export interface Settings {
   quietMode: boolean;
   /** F18: nudges snoozed until this time. */
   snoozeUntil: number;
-  /** Small flags by key, kept short: dismissed cards (wildcard:<day>, talk:<session>, nudge:<session>, clash:<ids>),
-   * hidden hold-up prompts (shapeprompt:<invite>) and nudges already shown (seen:<key>, for the daily cap). */
+  /** Small flags by key, kept short: dismissed cards (wildcard:<day>, clash:<ids>; older talk:, nudge: and seen: keys may remain),
+   * and hidden hold-up prompts (shapeprompt:<invite>). */
   dismissed: string[];
   /** Doodle prompts this person has drawn, oldest first, so new invites prefer ones they haven't. */
   usedPrompts: string[];

@@ -1,16 +1,9 @@
 // Icebreaker bank (F17): short lines written ahead of time, grouped by situation. No AI at runtime.
 // Tone: calm, a little curious, easy to say out loud. Each one leaves the other person an easy answer.
 
-export type Situation = 'after-talk' | 'lunch';
+export type Situation = 'lunch';
 
 export const ICEBREAKERS: Record<Situation, readonly string[]> = {
-  'after-talk': [
-    'What was the one idea from that you’d steal?',
-    'Did anything in there surprise you?',
-    'Which talk would you send a friend?',
-    'Was that what you expected from the title?',
-    'Anything in there you’d push back on?',
-  ],
   lunch: [
     'What’s been the best session so far for you?',
     'Is this your first time here, or a regular?',

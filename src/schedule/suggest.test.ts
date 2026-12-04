@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { personOpeners, pickLine } from '../data/icebreakers';
 import type { ScheduleItem } from '../model/types';
 import type { Program, ProgramSession } from '../program/types';
-import { findClashes, freeGaps, inSomething, pickWildcard, recentlyEnded, topicLine } from './suggest';
+import { findClashes, freeGaps, inSomething, pickWildcard } from './suggest';
 
 const M = 60_000;
 const T0 = new Date(2027, 3, 12, 0, 0).getTime();
@@ -43,7 +43,7 @@ describe('pickWildcard', () => {
   });
 });
 
-describe('clashes, recently ended, in something', () => {
+describe('clashes, in something', () => {
   it('finds overlapping saved sessions', () => {
     const c = findClashes([item('a', at(9), at(10)), item('b', at(9, 30), at(10, 30)), item('c', at(11), at(12))]);
     expect(c.map(([x, y]) => `${x.id}+${y.id}`)).toEqual(['a+b']);
@@ -59,11 +59,6 @@ describe('clashes, recently ended, in something', () => {
     expect(findClashes(saved)).toEqual([]);
     expect(saved.map((x) => x.id)).toEqual(['a']);
   });
-  it('finds the session that just ended', () => {
-    const saved = [item('a', at(9), at(10)), item('b', at(10), at(11))];
-    expect(recentlyEnded(saved, at(11, 10))?.id).toBe('b');
-    expect(recentlyEnded(saved, at(12))).toBeNull();
-  });
   it('knows when something is on', () => {
     expect(inSomething([item('a', at(9), at(10))], at(9, 30))).toBe(true);
     expect(inSomething([item('p', at(9), at(10), 'protected')], at(9, 30))).toBe(true);
@@ -72,11 +67,6 @@ describe('clashes, recently ended, in something', () => {
 });
 
 describe('lines', () => {
-  it('only states real counts from the program', () => {
-    expect(topicLine(program, { topics: ['vr'] })).toBe('Virtual reality comes up in 3 sessions in this program.');
-    expect(topicLine(program, { topics: ['robots'] })).toBeNull(); // only once: not worth saying
-    expect(topicLine(program, { topics: [] })).toBeNull();
-  });
   it('picks lines steadily', () => {
     expect(pickLine('lunch', 'k1')).toBe(pickLine('lunch', 'k1'));
   });
