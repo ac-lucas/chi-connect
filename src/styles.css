@@ -130,7 +130,7 @@ main { padding-bottom: 6rem; }
 
 /* Bottom navigation. Becomes part of the page flow on short screens (large text, landscape). */
 .tabbar {
-  position: fixed; inset: auto 0 0 0;
+  position: fixed; inset: auto 0 0 0; z-index: 20; /* over the day cards' own layers, under dialogs and the tip */
   background: var(--surface);
   border-top: 1px solid var(--border);
   padding-bottom: env(safe-area-inset-bottom);
@@ -391,7 +391,7 @@ select { font: inherit; color: var(--fg); background: var(--surface); min-height
 .findme.art-first .findme-word { font-size: clamp(1.5rem, 6vw, 2.25rem); }
 .findme-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; align-items: center; }
 .findme.art-first .findme-done { padding: 0.5rem 1.75rem; }
-.findme-brand { margin: auto 0 0; padding-top: 0.5rem; opacity: 0.85; font-weight: 700; } /* in the flow: never over Done */
+.findme-brand { margin: auto 0 0; padding-top: 0.5rem; opacity: 0.85; font-family: var(--font-display); font-size: var(--t-xs); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; } /* in the flow: never over Done */
 
 .also-going { margin: 0; color: var(--accent); font-weight: 600; }
 .button.inline { min-height: var(--min-target); padding: 0 0.25rem; display: inline-flex; }
@@ -690,7 +690,6 @@ html[data-large-text] .energy-options { grid-template-columns: 1fr; }
 .intro-swatch.lg .doodle-graphic { width: 9rem; height: 9rem; }
 .intro-swatch.sm .doodle-graphic { width: 6rem; height: 6rem; }
 .intro-swatch .doodle-controls, .intro-swatch .doodle-count { display: none; }
-.truss { display: block; width: 100%; height: 1rem; color: var(--line); }
 .day-row.is-past .row-slide { background: var(--bg); }
 /* A note inside a list of chips takes a line of its own, right after the chip it's about. */
 .chips > .chip-note { flex: 1 1 100%; }

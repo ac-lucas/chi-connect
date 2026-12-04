@@ -255,6 +255,9 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
   const endCoaching = () => {
     setCoaching(false);
     void setSetting('swipeHintSeen', true).catch(() => {});
+    // The tip scrolled down to its card; go back to the top of the day once it's closed.
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
   };
 
   /** Where the now line goes: before the first row that hasn't started yet (today only; -1 elsewhere). */

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Truss } from '../ui/Truss';
 import { CloseButton } from '../ui/CloseButton';
 import type { Program } from '../program/types';
 import { onDay, programDays, startOfDay } from '../program/program';
@@ -55,7 +54,6 @@ export function RecapScreen({ program, onBack }: { program: Program; onBack: () 
       <h2 id="recap-heading" ref={heading} tabIndex={-1}>
         Your week, in rhythm
       </h2>
-      <Truss />
       {!recap ? (
         <p class="muted">Putting it together…</p>
       ) : recap.sessions === 0 ? (
