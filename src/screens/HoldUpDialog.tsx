@@ -109,7 +109,7 @@ export function HoldUpDialog({
 
   // Rendered straight into <body>, outside #app, so making the app inert doesn't make the card inert too.
   return createPortal(
-    <div class="findme art-first" role="dialog" aria-modal="true" aria-labelledby="findme-word" aria-describedby="findme-lead" style={{ background: bg, color: fg, '--findme-fg': fg }}>
+    <div class="findme art-first" role="dialog" aria-modal="true" aria-label={titleSpoken ?? (typeof title === 'string' ? title : undefined)} aria-labelledby={titleSpoken || typeof title === 'string' ? undefined : 'findme-word'} aria-describedby="findme-lead" style={{ background: bg, color: fg, '--findme-fg': fg }}>
       <button type="button" class="findme-close" aria-label="Close" style={{ color: fg, borderColor: fg }} onClick={onClose}>
         <span aria-hidden="true">✕</span>
       </button>
@@ -139,7 +139,7 @@ export function HoldUpDialog({
           Done
         </button>
       </div>
-      <p class="findme-brand">Drawbridge</p>
+      <p class="findme-brand" aria-hidden="true">Drawbridge</p>
     </div>,
     document.body,
   );

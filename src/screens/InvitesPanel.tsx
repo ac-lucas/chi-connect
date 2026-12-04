@@ -32,7 +32,7 @@ interface Props {
 
 const clock = clockTime;
 
-/** Incoming invites with Yes and Not now. Answering no tells nobody. */
+/** Incoming invites with Yes and No thanks. Answering no tells nobody. */
 export function InvitesPanel({ invites, items, relay, heldUntil, paused, onAccepted, needsProfile, onYesNeedsProfile, resumeYes, onResumed }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -101,6 +101,14 @@ export function InvitesPanel({ invites, items, relay, heldUntil, paused, onAccep
   useEffect(() => {
     if (justYes) yesCard.current?.focus();
   }, [justYes?.id]);
+  // "You're in" goes once that meetup has left the day (left, called off, or over), after it first showed up there.
+  const yesSeen = useRef(false);
+  const yesInDay = !!justYes && items.some((i) => i.type === 'invite' && i.inviteId === justYes.id);
+  useEffect(() => {
+    if (!justYes) return void (yesSeen.current = false);
+    if (yesInDay) yesSeen.current = true;
+    else if (yesSeen.current) setJustYes(null);
+  }, [justYes?.id, yesInDay]);
 
   async function no(i: Invite) {
     await declineInvite(i);
@@ -133,6 +141,8 @@ export function InvitesPanel({ invites, items, relay, heldUntil, paused, onAccep
         // Anything already in the day at that time: a session, another meetup, or time you protected.
         const clash = items.find((s) => (s.type === 'session' || s.type === 'invite' || s.type === 'protected') && s.inviteId !== i.id && overlaps(s, i));
         const spot = describeSpot(i.meetingSpot);
+        // Buttons start with their visible word, then say which invite, so a list of buttons tells them apart.
+        const which = `${KIND_INFO[i.kind].label} with ${i.senderName}`;
         return (
           <article key={i.id} data-row class="card stack invite" aria-labelledby={`inv-${i.id}`}>
             <div>
@@ -168,7 +178,7 @@ export function InvitesPanel({ invites, items, relay, heldUntil, paused, onAccep
                 <button
                   type="button"
                   class="button"
-                  aria-describedby={`inv-${i.id}`}
+                  aria-label={`Yes, ${which}`}
                   onClick={() => {
                     if (needsProfile && onYesNeedsProfile) return onYesNeedsProfile(i.id);
                     startYes(i);
@@ -177,8 +187,8 @@ export function InvitesPanel({ invites, items, relay, heldUntil, paused, onAccep
                   Yes
                 </button>
               )}
-              <button type="button" class="button secondary" aria-describedby={`inv-${i.id}`} onClick={() => void keepingFocus(() => no(i))}>
-                Not now
+              <button type="button" class="button secondary" aria-label={`No thanks, ${which}`} onClick={() => void keepingFocus(() => no(i))}>
+                No thanks
               </button>
             </div>
           </article>
@@ -208,13 +218,16 @@ export async function simulateFrom(from: Connection, nextBreak: PlannedBreak | n
 }
 
 /** A small control so someone trying the app alone can receive an invite from a demo person. */
-export function SimulateInvite({ connections, nextBreak }: { connections: Connection[]; nextBreak: PlannedBreak | null }) {
+export function SimulateInvite({ connections, nextBreak, heldUntil, paused }: { connections: Connection[]; nextBreak: PlannedBreak | null; heldUntil?: number | null; paused?: boolean }) {
   const demo = connections.filter((c) => c.demo && c.state === 'connected');
   if (!demo.length) return null;
   const [sent, setSent] = useState<string | null>(null);
   async function simulate() {
     const from = demo[Math.floor(Math.random() * demo.length)]!;
     const inv = await simulateFrom(from, nextBreak);
+    // During a Recharge or while paused, invites wait quietly, so this doesn't say who it's from either.
+    if (paused) return setSent('An invite came in. It’ll wait until you turn Pause off.');
+    if (heldUntil) return setSent(`An invite came in. It’ll wait until after ${clockTime(heldUntil)}.`);
     setSent(`${from.profile.displayName} sent you an invite. It’s in Invites, near the top of Today.`);
     // Take them to it: the new card is near the top, usually off screen from down here.
     setTimeout(() => {

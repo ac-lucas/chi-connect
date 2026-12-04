@@ -63,7 +63,7 @@ const TIDY_EVERY_MS = 3 * 60_000;
 export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, relay, myTopics, onAddSessions, onInvite, day: shownDay, onDayChange, highlight, onHighlightShown, onRecap, needsProfile, onYesNeedsProfile, resumeYes, onResumed, onConnect }: Props) {
   const heading = useScreenHeading<HTMLHeadingElement>();
   const now = useClock(30_000);
-  const { items, energyDays, skipped, invites, incoming, connections, hiddenPrompts, paused } = useTodayData(Math.floor(now / TIDY_EVERY_MS));
+  const { items, energyDays, skipped, invites, incoming, connections, hiddenPrompts, hiddenSits, paused, loaded } = useTodayData(Math.floor(now / TIDY_EVERY_MS));
 
   const days = useMemo(() => programDays(program), [program]);
   const today = startOfDay(now);
@@ -198,11 +198,14 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
 
   // F22: changing the day's energy says what it did to the day ("Two breathers added"), shown and read out once
   // the picks settle (arrowing through the choices saves each one; it shouldn't talk over every step).
-  const breathersNow = plan.breaks.filter((b) => b.kind !== 'meal').length;
+  // Only breathers still to come: one that's already over getting longer isn't news.
+  const breathersNow = plan.breaks.filter((b) => b.kind !== 'meal' && b.end > now).length;
   const lastPlan = useRef<{ day: number; level: string; breathers: number } | null>(null);
   const settled = useRef<{ day: number; breathers: number } | null>(null);
   const [changeNote, setChangeNote] = useState<string | null>(null);
   useEffect(() => {
+    // Nothing to compare until the day has loaded (the empty placeholder has no breathers).
+    if (!loaded) return void (lastPlan.current = null);
     const last = lastPlan.current;
     lastPlan.current = { day, level: dayLevel, breathers: breathersNow };
     if (!last || last.day !== day) {
@@ -220,7 +223,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
       setChangeNote(d > 0 ? `${count(d)} added.` : d < 0 ? `${count(-d)} fewer.` : breathersNow ? 'Same breathers, new lengths.' : null);
     }, 1200);
     return () => clearTimeout(t);
-  }, [day, dayLevel, breathersNow]);
+  }, [day, dayLevel, breathersNow, loaded]);
 
   // From People: hold up the Open to meet drawing for the session on now or next today (or lunch, if that's next).
   useEffect(() => {
@@ -376,6 +379,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
       />
 
       <SuggestionsPanel
+        ready={loaded}
         program={program}
         items={items}
         connections={connections}
@@ -394,7 +398,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
 
       <section aria-labelledby="rhythm-heading" class="stack">
         <h3 id="rhythm-heading" class="section-label">Your rhythm</h3>
-        {sessionsToday === 0 && (
+        {loaded && sessionsToday === 0 && (
           <div class="card stack">
             <p class="lede">Wide open. Nice.</p>
             <p>Tap + Add for a few sessions, and your breathers and lunch fill in around them.</p>
@@ -425,6 +429,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
                 onSwipe={(side) => setSwipedRow(side ? { key: rowKey(r), side } : null)}
                 highlighted={!!highlight && meetupOf(r)?.invite?.id === highlight}
                 coached={coaching && rowKey(r) === coachKey}
+                noSitNudge={paused || (r.kind === 'session' && hiddenSits.includes(`sit:${r.item.programSessionId ?? r.item.id}`))}
                 clashWith={
                   r.kind === 'protected' ? dayItems.find((i) => i.type === 'session' && overlaps(i, r.item))?.title : undefined
                 }
@@ -436,7 +441,7 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
         )}
       </section>
 
-      {upcoming && <SimulateInvite connections={connections} nextBreak={nextBreak} />}
+      {upcoming && <SimulateInvite connections={connections} nextBreak={nextBreak} heldUntil={holding ? holding.end : null} paused={paused} />}
 
       {openFor && (
         <OpenToMeetView

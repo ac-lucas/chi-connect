@@ -7,6 +7,7 @@ export function Announcer() {
   const [message, setMessage] = useState('');
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let clear: ReturnType<typeof setTimeout> | undefined;
     // Messages that arrive close together are joined and read as one: replacing the region's text would make
     // screen readers read only the last of them.
     let pending = '';
@@ -14,14 +15,18 @@ export function Announcer() {
       pending = pending ? `${pending} ${m}` : m;
       setMessage('');
       clearTimeout(timer);
+      clearTimeout(clear);
       timer = setTimeout(() => {
         setMessage(pending);
         pending = '';
+        // Empty it again once it's been read, so an old message isn't found sitting there on the next screen.
+        clear = setTimeout(() => setMessage(''), 7000);
       }, 100);
     });
     return () => {
       off();
       clearTimeout(timer);
+      clearTimeout(clear);
     };
   }, []);
   // Rendered into <body>, outside #app: the app goes inert behind the full-screen shape, and a live region inside

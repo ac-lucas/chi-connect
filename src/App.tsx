@@ -248,7 +248,7 @@ export function App() {
       </div>
     );
   } else if (profile === undefined) {
-    body = <p class="muted">Loading…</p>;
+    body = <p class="muted" role="status">Loading…</p>;
   } else if (screen.kind === 'setup') {
     body = (
       <ProfileEditor
@@ -277,7 +277,7 @@ export function App() {
     );
   } else if (profile === null && screen.kind !== 'tabs' && screen.kind !== 'sessions') {
     // Every other screen needs a profile; setup is the way in.
-    body = <p class="muted">Loading…</p>;
+    body = <p class="muted" role="status">Loading…</p>;
   } else if (profile && screen.kind === 'edit') {
     body = (
       <ProfileEditor mode="edit" initial={draftFromProfile(profile)} onSave={handleUpdate} onCancel={() => setScreen({ kind: 'tabs' })} />
@@ -446,7 +446,7 @@ export function App() {
         <h1 class="app-name">Drawbridge</h1>
       </header>
       <main id="main" tabIndex={-1} class={showTabs ? undefined : 'no-tabs'}>
-        <Suspense fallback={<p class="muted">Loading…</p>}>{body}</Suspense>
+        <Suspense fallback={<p class="muted" role="status">Loading…</p>}>{body}</Suspense>
       </main>
       {showTabs && (
         <nav class="tabbar" aria-label="Main">

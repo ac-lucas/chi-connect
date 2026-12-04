@@ -7,11 +7,12 @@ import type { PlannedBreak } from '../../schedule/breaks';
 import { cancelInvite, declineInvite, inviteTitle } from '../../schedule/invites';
 import { alsoGoing, namesList } from '../../schedule/overlap';
 import type { Transport } from '../../relay/transport';
-import { deleteScheduleItem, skipBreak } from '../../storage/db';
+import { deleteScheduleItem, dismiss, skipBreak } from '../../storage/db';
 import { announce } from '../../ui/announce';
 import { keepingFocus } from '../../ui/focus';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { HoldUpThumbButton } from '../DoodleCard';
+import { describeSpot } from '../../schedule/spot';
 import { isOnMeetup, meetupOf, PROTECT_LABELS, rowClass, rowEnd, rowGlyph, rowKey, rowKindLabel, rowStart, rowTitle, type InviteRow, type Row } from './rows';
 
 interface Props {
@@ -41,6 +42,8 @@ interface Props {
   clashWith?: string;
   /** The card the one-time swipe tip points at: lit above the dimmed screen. */
   coached?: boolean;
+  /** No "Sit together?" nudge: paused on the You tab, or hidden for this session. */
+  noSitNudge?: boolean;
 }
 
 /** Offer Invite only while there's enough of it left to meet (an invite starts at least 2 minutes out). */
@@ -76,7 +79,7 @@ async function leaveOrCancel(r: InviteRow, relay: Transport | null) {
 }
 
 export function DayRow(props: Props) {
-  const { r, now, connections, nameOf, relay, onInviteFromSession, onInviteFromBreak, onInviteMore, onShowShape, onOpenToMeet, onInviteMoreTo, highlighted, clashWith, open, onToggle, swiped, onSwipe, coached } = props;
+  const { r, now, connections, nameOf, relay, onInviteFromSession, onInviteFromBreak, onInviteMore, onShowShape, onOpenToMeet, onInviteMoreTo, highlighted, clashWith, open, onToggle, swiped, onSwipe, coached, noSitNudge } = props;
   const going = r.kind === 'session' ? alsoGoing(r.item.programSessionId, connections) : [];
   const past = rowEnd(r) <= now;
   const canInvite = rowEnd(r) > now + MIN_INVITE_MS;
@@ -114,7 +117,7 @@ export function DayRow(props: Props) {
         : r.kind === 'break' && !past
           ? { label: 'Skip', run: () => void keepingFocus(() => skip(r.brk)) }
           : r.kind === 'invite' && m && !mine
-            ? { label: 'Leave', run: () => void keepingFocus(() => leaveOrCancel(m, relay)) }
+            ? { label: 'Leave', ask: true, run: () => void keepingFocus(() => leaveOrCancel(m, relay)) }
             : merged && m
               ? { label: 'Remove', ask: true, run: () => void keepingFocus(async () => { await leaveOrCancel(m, relay); await removeItem(r.item); }) }
               : r.kind === 'invite' && mine && m
@@ -172,6 +175,8 @@ export function DayRow(props: Props) {
                 : 'Sitting together'
               : `Sitting with ${inv.senderName}`
             : m.item.place,
+          // The spot in the room stays on the meetup once it's in the day (it goes when the meetup ends).
+          inv?.meetingSpot && describeSpot(inv.meetingSpot) ? `Spot: ${describeSpot(inv.meetingSpot)}` : undefined,
           // Merged: only say who hasn't answered yet; the names already say who's coming.
           merged && inv?.outgoing && inv.acceptedIds.length === inv.recipientIds.length
             ? undefined
@@ -250,10 +255,23 @@ export function DayRow(props: Props) {
           <p class="also-going">
             <span aria-hidden="true">◆ </span>
             Also going: {namesList(going)}.{' '}
-            {r.item.end > now + MIN_INVITE_MS && (
-              <button type="button" class="button quiet inline" onClick={() => onInviteFromSession(r.item, going.map((g) => g.id))}>
-                Sit together?
-              </button>
+            {r.item.end > now + MIN_INVITE_MS && !noSitNudge && (
+              <>
+                <button type="button" class="button quiet inline" onClick={() => onInviteFromSession(r.item, going.map((g) => g.id))}>
+                  Sit together?
+                </button>{' '}
+                <button
+                  type="button"
+                  class="button quiet inline"
+                  aria-label={`Hide sit together for ${r.item.title}`}
+                  onClick={() => void keepingFocus(async () => {
+                    await dismiss(`sit:${r.item.programSessionId ?? r.item.id}`);
+                    announce('Hidden. Invite on this card still works if you change your mind.');
+                  })}
+                >
+                  <span aria-hidden="true">✕</span>
+                </button>
+              </>
             )}
           </p>
         )}
@@ -315,8 +333,8 @@ function MeetupActions({ r, relay, onShowShape, open }: { r: InviteRow; relay: T
         <ConfirmButton
           label={outgoing ? 'Call off' : 'Leave'}
           ariaLabel={`${outgoing ? 'Call off' : 'Leave'} ${r.item.title}`}
-          ask={outgoing}
-          question="Call it off? Everyone invited is told."
+          ask
+          question={outgoing ? 'Call it off? Everyone invited is told.' : 'Leave this meetup? Nobody is told.'}
           onConfirm={() => leaveOrCancel(r, relay)}
         />
       )}

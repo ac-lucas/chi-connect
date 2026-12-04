@@ -15,11 +15,15 @@ export interface TodayData {
   connections: Connection[];
   /** Meetups whose "hold up their drawing" prompt was hidden. */
   hiddenPrompts: string[];
+  /** Sessions whose "Sit together?" nudge was hidden (sit:<session id>). */
+  hiddenSits: string[];
   /** Paused on the You tab: suggestions stop and invites wait. */
   paused: boolean;
+  /** False until storage has been read once, so nothing is worked out from an empty placeholder. */
+  loaded: boolean;
 }
 
-const EMPTY: TodayData = { items: [], skipped: [], invites: [], incoming: [], connections: [], hiddenPrompts: [], paused: false };
+const EMPTY: TodayData = { items: [], skipped: [], invites: [], incoming: [], connections: [], hiddenPrompts: [], hiddenSits: [], paused: false, loaded: false };
 
 /**
  * `clockBucket` changes every few minutes so time-based tidying runs (unanswered invites go once their time
@@ -47,7 +51,9 @@ export function useTodayData(clockBucket: number): TodayData {
           incoming,
           connections,
           hiddenPrompts: (dismissed ?? []).filter((k) => k.startsWith('shapeprompt:')),
+          hiddenSits: (dismissed ?? []).filter((k) => k.startsWith('sit:')),
           paused: !!paused,
+          loaded: true,
         };
       },
       ['schedule', 'settings', 'invites', 'connections'],

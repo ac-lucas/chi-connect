@@ -659,7 +659,7 @@ html[data-large-text] .energy-options { grid-template-columns: 1fr; }
 .pad-actions { justify-content: center; }
 .pad-actions > [hidden] { display: inline-flex; visibility: hidden; }
 .doodle-prompt { text-align: center; }
-/* Under the drawing pad the two answers stack full width, so changing the label never moves "Not now". */
+/* Under the drawing pad the two answers stack full width, so changing the label never moves "No thanks". */
 .actions.stacked { flex-direction: column; align-items: stretch; }
 .demo-tag { font-weight: 400; color: var(--muted); }
 /* Switching between their drawing and yours turns the card over (instant with reduced motion). */

@@ -1,4 +1,4 @@
-import { useMemo } from 'preact/hooks';
+import { useMemo, useRef } from 'preact/hooks';
 import { randomId } from '../model/ids';
 import type { Connection, EnergyLevel, ScheduleItem } from '../model/types';
 import { atMinutes, dayKey, nextDay, onDay, sessionById, timeRange, timeRangeSpoken, clockTime } from '../program/program';
@@ -13,6 +13,8 @@ import { useLive } from '../ui/useLive';
 import type { InviteDraft } from './InviteScreen';
 
 interface Props {
+  /** False until Today's data has loaded: no suggestions are worked out from an empty schedule. */
+  ready: boolean;
   program: Program;
   items: ScheduleItem[];
   connections: Connection[];
@@ -36,7 +38,7 @@ const clock = clockTime;
  * (The after-session nudges, F16 and F24, were removed Dec 4, 2026.) Quiet mode and snooze (F18) apply to everything
  * except clashes, which are about your own plan. Nothing shows during a session or protected time.
  */
-export function SuggestionsPanel({ program, items, connections, level, breaks, day, isToday, now, myTopics, onInvite }: Props) {
+export function SuggestionsPanel({ ready, program, items, connections, level, breaks, day, isToday, now, myTopics, onInvite }: Props) {
   const settings = useLive(
     async () => ({ dismissed: (await getSetting('dismissed')) ?? [], quiet: !!(await getSetting('quietMode')), snoozeUntil: (await getSetting('snoozeUntil')) ?? 0 }),
     ['settings'],
@@ -71,7 +73,7 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
   // or row tap): `now` counts by the minute, and topics by their text (the list is rebuilt on every render upstream).
   const minute = Math.floor(now / MIN);
   const topicsKey = myTopics.join('\n');
-  const wildOn = nextDay(day) > now && wildTaken < wildCap && !quietNow && !dismissed.includes(wildKey);
+  const wildOn = ready && nextDay(day) > now && wildTaken < wildCap && !quietNow && !dismissed.includes(wildKey);
   const { wildcard, lastEnd } = useMemo(() => {
     if (!wildOn) return { wildcard: null, lastEnd: 0 };
     // Snooze and "not during a session" apply here too (NUD-2), not just quiet mode.
@@ -84,11 +86,19 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
   }, [wildOn, program, items, breaks, day, minute, topicsKey, wildMinGap]);
   const wildGoing = wildcard ? alsoGoing(wildcard.session.id, connections) : [];
 
+  // The last wildcard added from here: a second tap before the list catches up must not add it again.
+  const added = useRef<string | null>(null);
   async function addWildcard() {
     if (!wildcard) return;
     const s = wildcard.session;
-    await putScheduleItem({ id: randomId(), type: 'session', source: 'user', programSessionId: s.id, title: s.title, place: s.room, start: s.start, end: s.end, fromWildcard: true });
-    announce(`Added ${s.title}. Enjoy the detour.`);
+    if (added.current === s.id || saved.some((x) => x.programSessionId === s.id)) return;
+    added.current = s.id;
+    try {
+      await putScheduleItem({ id: randomId(), type: 'session', source: 'user', programSessionId: s.id, title: s.title, place: s.room, start: s.start, end: s.end, fromWildcard: true });
+      announce(`Added ${s.title}. Enjoy the detour.`);
+    } catch {
+      added.current = null; // didn't save: let them try again
+    }
   }
 
   if (!clash && !wildcard) return null;

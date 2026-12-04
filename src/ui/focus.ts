@@ -1,4 +1,4 @@
-// Keep keyboard and screen reader focus in place when the focused control disappears (Remove, Skip, Yes, Not now...).
+// Keep keyboard and screen reader focus in place when the focused control disappears (Remove, Skip, Yes, No thanks...).
 // Without this, focus falls back to the top of the page (WCAG 2.4.3 Focus Order).
 
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
