@@ -2,7 +2,7 @@
 
 Drawbridge is an installable web app for meeting people at a conference at your own pace. It plans small meetups around how social you feel, and you find each other in the crowd by holding up drawings.
 
-Live: https://ac-lucas.github.io/chi-connect/
+Live: https://ac-lucas.github.io/drawbridge/
 
 ## What it does
 
