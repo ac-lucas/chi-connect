@@ -1,6 +1,5 @@
 import { useEffect, useMemo } from 'preact/hooks';
-import { pickLine, talkOpeners } from '../data/icebreakers';
-import { knownTagById } from '../model/tags';
+import { pickLine } from '../data/icebreakers';
 import { randomId } from '../model/ids';
 import type { Connection, EnergyLevel, ScheduleItem } from '../model/types';
 import { atMinutes, dayKey, nextDay, onDay, sessionById, timeRange, timeRangeSpoken, clockTime } from '../program/program';
@@ -35,7 +34,7 @@ const MIN = 60_000;
 const clock = clockTime;
 
 /**
- * Suggestions for the day: a clash to settle (F23), talk about the talk (F24) or a nudge with an icebreaker (F16, F17),
+ * Suggestions for the day: a clash to settle (F23) or a nudge with an icebreaker (F16, F17),
  * and a wildcard session (F15) when energy is Charged or Up for it. Quiet mode, snooze and the daily cap (F18) apply to everything
  * except clashes, which are about your own plan. Nothing shows during a session or protected time.
  */
@@ -65,21 +64,17 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
     announce(`Kept ${keepIt.title}. ${other.title} is in Catch up later${s?.papers?.length ? ', with its papers' : ''}.`);
   }
 
-  // F24 / F16: a session just ended.
+  // F16: a session just ended. (F24 talk about the talk was removed Dec 4, 2026.)
   const ended = isToday ? recentlyEnded(saved, now) : null;
   const endedSession = ended && sessionById(program, ended.programSessionId);
-  const going = ended ? alsoGoing(ended.programSessionId, connections) : [];
-  const topic = endedSession?.topics[0] ? (knownTagById(endedSession.topics[0])?.label ?? null) : null;
-  const talkKey = ended ? `talk:${ended.id}` : '';
   const nudgeKey = ended ? `nudge:${ended.id}` : '';
   const seenKey = ended ? `seen:${dayKey(now)}:${ended.id}` : '';
   // Under the daily cap, or this one already counted (it was shown): counting it must not hide it again.
   const underCap = seenToday < NUDGE_CAP[level] || (!!seenKey && dismissed.includes(seenKey));
-  const showTalk = !!ended && going.length > 0 && !dismissed.includes(talkKey) && !quietNow && underCap;
-  const showNudge = !!ended && going.length === 0 && !dismissed.includes(nudgeKey) && !quietNow && underCap;
+  const showNudge = !!ended && !dismissed.includes(nudgeKey) && !quietNow && underCap;
   useEffect(() => {
-    if ((showTalk || showNudge) && seenKey && !dismissed.includes(seenKey)) void dismiss(seenKey); // counts towards the daily cap
-  }, [showTalk, showNudge, seenKey]);
+    if (showNudge && seenKey && !dismissed.includes(seenKey)) void dismiss(seenKey); // counts towards the daily cap
+  }, [showNudge, seenKey]);
 
   // F15: wildcard, today or a day ahead. Charged: up to two a day, in any free half hour. Up for it: one now and
   // then, only in a free hour or more. Steady: none. "Not today" hides them for that day.
@@ -127,7 +122,7 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
     </div>
   );
 
-  if (!clash && !showTalk && !showNudge && !wildcard) return null;
+  if (!clash && !showNudge && !wildcard) return null;
 
   return (
     <section class="stack" aria-label="Suggestions">
@@ -158,32 +153,6 @@ export function SuggestionsPanel({ program, items, connections, level, breaks, d
               Keep both
             </button>
           </div>
-        </div>
-      )}
-
-      {showTalk && ended && (
-        <div data-row class="card stack suggestion">
-          <p>
-            <strong>{ended.title}</strong> just ended. You and {namesList(going)} were both there. Ten minutes to compare notes?
-          </p>
-          <ul class="openers" aria-label="Things to ask">
-            {talkOpeners(ended.title, topic).map((o) => (
-              <li key={o}>{o}</li>
-            ))}
-          </ul>
-          <div class="actions">
-            <button
-              type="button"
-              class="button"
-              onClick={() => {
-                const start = Math.ceil((Date.now() + 5 * MIN) / (5 * MIN)) * 5 * MIN;
-                onInvite({ kinds: ['catch-up'], start, end: start + 10 * MIN, sessionId: ended.programSessionId, sessionTitle: ended.title, room: ended.place, preselect: going.map((g) => g.id) });
-              }}
-            >
-              Invite {going.length === 1 ? going[0]!.profile.displayName : 'them'}
-            </button>
-          </div>
-          {controls(talkKey)}
         </div>
       )}
 

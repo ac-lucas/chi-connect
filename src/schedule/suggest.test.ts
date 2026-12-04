@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { personOpeners, talkOpeners, pickLine } from '../data/icebreakers';
+import { personOpeners, pickLine } from '../data/icebreakers';
 import type { ScheduleItem } from '../model/types';
 import type { Program, ProgramSession } from '../program/types';
 import { findClashes, freeGaps, inSomething, pickWildcard, recentlyEnded, topicLine } from './suggest';
@@ -77,10 +77,7 @@ describe('lines', () => {
     expect(topicLine(program, { topics: ['robots'] })).toBeNull(); // only once: not worth saying
     expect(topicLine(program, { topics: [] })).toBeNull();
   });
-  it('builds openers from the title and topic only, and picks lines steadily', () => {
-    const o = talkOpeners('Haptics + XR', 'Haptics');
-    expect(o[0]).toBe('What did you make of “Haptics + XR”?');
-    expect(o).toHaveLength(3);
+  it('picks lines steadily', () => {
     expect(pickLine('lunch', 'k1')).toBe(pickLine('lunch', 'k1'));
   });
 });

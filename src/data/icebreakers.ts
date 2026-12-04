@@ -20,15 +20,6 @@ export const ICEBREAKERS: Record<Situation, readonly string[]> = {
   ],
 };
 
-/** A topic-aware opener for talk about the talk (F24). Uses only the session's own title and topic names. */
-export function talkOpeners(title: string, topic: string | null): string[] {
-  const short = title.length > 60 ? `${title.slice(0, 57).trimEnd()}…` : title;
-  const lines = [`What did you make of “${short}”?`, ICEBREAKERS['after-talk'][0]!];
-  if (topic) lines.push(`Did any of it change how you think about ${topic.toLowerCase()}?`);
-  else lines.push(ICEBREAKERS['after-talk'][1]!);
-  return lines;
-}
-
 /** One line for a situation, picked steadily for a given key so it doesn't change on every render. */
 export function pickLine(situation: Situation, key: string): string {
   const list = ICEBREAKERS[situation];
