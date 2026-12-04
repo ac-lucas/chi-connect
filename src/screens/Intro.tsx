@@ -27,7 +27,7 @@ const swatch = (i: number, key: string, shape: string, size = 'lg') => {
 const SLIDES: { title: string; body: ComponentChildren; placeholder: ComponentChildren }[] = [
   {
     title: 'Drawbridge',
-    body: 'Meeting people at a conference, minus the networking part.',
+    body: 'Finding your people at a conference, no mingling required.',
     placeholder: swatch(5, 'bridge', 'sun'),
   },
   {
