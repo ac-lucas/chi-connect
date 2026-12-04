@@ -53,8 +53,9 @@ describe('accessibility (axe)', () => {
   afterAll(() => vi.unstubAllGlobals());
 
   it('the intro, on first open', async () => {
-    expect(document.querySelector('main')?.textContent).toContain('1 of 4');
+    expect(document.querySelector('main')?.textContent).toContain('1 of 5');
     expect(await violations()).toEqual([]);
+    await click('Next');
     await click('Next');
     await click('Next');
     await click('Next');

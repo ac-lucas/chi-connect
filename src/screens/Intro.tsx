@@ -12,7 +12,7 @@ import { DoodleReplay } from './DoodleCard';
  * Custom art for each slide, served from public/intro/ (for example 'intro/1.png'). Null shows the placeholder
  * drawing. The art is decorative (the words say everything), so it has empty alt text.
  */
-const ART: (string | null)[] = [null, null, null, null];
+const ART: (string | null)[] = [null, null, null, null, null];
 
 /** A placeholder drawing on a card color that draws itself in with the pencil, like the hold-up card. */
 const swatch = (i: number, key: string, shape: string, size = 'lg') => {
@@ -31,8 +31,18 @@ const SLIDES: { title: string; body: ComponentChildren; placeholder: ComponentCh
     placeholder: swatch(5, 'bridge', 'sun'),
   },
   {
-    title: 'Find each other by drawing',
-    body: 'Every invite comes with a prompt, like “your favorite food.” You both draw it. At the meetup, hold up their drawing and look for yours.',
+    title: 'Meet someone new',
+    body: 'At a session or at lunch, tap Open to meet. Everyone there who’s up for meeting someone holds up the same drawing. Spot it, say hi, and connect.',
+    placeholder: (
+      <span class="intro-pair">
+        {swatch(2, 'bridge', 'star', 'sm')}
+        {swatch(2, 'bridge', 'star', 'sm')}
+      </span>
+    ),
+  },
+  {
+    title: 'Find each other again by drawing',
+    body: 'Want to meet up again? Every invite comes with a prompt, like “your favorite food.” You both draw it. At the meetup, hold up their drawing and look for yours.',
     placeholder: (
       <span class="intro-pair">
         {swatch(3, 'sandwich', 'heart', 'sm')}
