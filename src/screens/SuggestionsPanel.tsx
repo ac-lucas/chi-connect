@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'preact/hooks';
+import { useMemo } from 'preact/hooks';
 import { savedId } from '../schedule/starter';
 import type { Connection, EnergyLevel, ScheduleItem } from '../model/types';
 import { atMinutes, dayKey, nextDay, onDay, sessionById, timeRange, timeRangeSpoken, clockTime } from '../program/program';
@@ -46,6 +46,7 @@ export function SuggestionsPanel({ ready, program, items, connections, level, le
     ['settings'],
   );
   const { dismissed, quiet, snoozeUntil } = settings ?? { dismissed: [] as string[], quiet: false, snoozeUntil: 0 };
+  const tried = dismissed.filter((k) => k.startsWith('wildtried:')).map((k) => k.slice('wildtried:'.length));
 
   const saved = items.filter((i) => i.type === 'session');
   const daySaved = onDay(saved, day);
@@ -84,23 +85,20 @@ export function SuggestionsPanel({ ready, program, items, connections, level, le
     const from = Math.max(minute * MIN, atMinutes(day, 8 * 60));
     const end = Math.max(atMinutes(day, 18 * 60), ...busy.map((b) => b.end));
     const gaps = freeGaps([...busy, { id: 'end', start: end, end: end + MIN, kind: 'session' }], from, wildMinGap);
-    return { wildcard: pickWildcard(program, gaps, myTopics, new Set(saved.map((x) => x.programSessionId ?? ''))), lastEnd: end };
-  }, [wildOn, program, items, breaks, day, minute, topicsKey, wildMinGap]);
+    // Not one you've already saved, and not one you added from here and then removed: that's a no.
+    const skip = new Set([...saved.map((x) => x.programSessionId ?? ''), ...tried]);
+    return { wildcard: pickWildcard(program, gaps, myTopics, skip), lastEnd: end };
+  }, [wildOn, program, items, breaks, day, minute, topicsKey, wildMinGap, tried.join('\n')]);
   const wildGoing = wildcard ? alsoGoing(wildcard.session.id, connections) : [];
 
-  // The last wildcard added from here: a second tap before the list catches up must not add it again.
-  const added = useRef<string | null>(null);
+  // One saved item per program session (savedId), so a double tap saves it once. It's also remembered as tried, so
+  // removing it later doesn't bring it straight back as a suggestion.
   async function addWildcard() {
     if (!wildcard) return;
     const s = wildcard.session;
-    if (added.current === s.id || saved.some((x) => x.programSessionId === s.id)) return;
-    added.current = s.id;
-    try {
-      await putScheduleItem({ id: savedId(s.id), type: 'session', source: 'user', programSessionId: s.id, title: s.title, place: s.room, start: s.start, end: s.end, fromWildcard: true });
-      announce(`Added ${s.title}. Enjoy the detour.`);
-    } catch {
-      added.current = null; // didn't save: let them try again
-    }
+    await putScheduleItem({ id: savedId(s.id), type: 'session', source: 'user', programSessionId: s.id, title: s.title, place: s.room, start: s.start, end: s.end, fromWildcard: true });
+    await dismiss(`wildtried:${s.id}`);
+    announce(`Added ${s.title}. Enjoy the detour.`);
   }
 
   if (!clash && !wildcard) return null;
