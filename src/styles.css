@@ -262,7 +262,6 @@ details summary { cursor: pointer; min-height: var(--min-target); display: flex;
 .today-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
 .today-tools > .energy { flex: 1 1 100%; order: 2; }
 .add-btn { flex: none; }
-.add-menu { margin-top: calc(-1 * var(--s2)); }
 .day-moved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
 .bridge-silhouette { display: block; width: 100%; height: 2.5rem; color: var(--gold); opacity: 0.9; margin-bottom: calc(-1 * var(--s2)); }
 .energy-pill {

@@ -232,7 +232,8 @@ export function SimulateInvite({ connections, nextBreak, heldUntil, paused }: { 
     // During a Recharge or while paused, invites wait quietly, so this doesn't say who it's from either.
     if (paused) return setSent('An invite came in. It’ll wait until you turn Pause off.');
     if (heldUntil) return setSent(`An invite came in. It’ll wait until after ${clockTime(heldUntil)}.`);
-    setSent(`${from.profile.displayName} sent you an invite. It’s in Invites, near the top of Today.`);
+    const when = startOfDay(inv.start) === startOfDay(Date.now()) ? 'today' : dayLabel(inv.start, 'long');
+    setSent(`${from.profile.displayName} sent you an invite for ${when}. It’s in Invites, near the top.`);
     // Take them to it: the new card is near the top, usually off screen from down here.
     setTimeout(() => {
       const card = document.getElementById(`inv-${inv.id}`);

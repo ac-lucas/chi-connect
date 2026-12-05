@@ -78,12 +78,11 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
   const [protecting, setProtecting] = useState(false);
   /** Opened from Take a break: it starts now, even during a session. */
   const [breakNow, setBreakNow] = useState(false);
-  /** The + Add menu at the top: sessions, or protected time. */
-  const [adding, setAdding] = useState(false);
   const addBtn = useRef<HTMLButtonElement>(null);
+  const breakBtn = useRef<HTMLButtonElement>(null);
   const closeProtect = () => {
     setProtecting(false);
-    setTimeout(() => addBtn.current?.focus(), 0); // back to the button that opened it
+    setTimeout(() => breakBtn.current?.focus(), 0); // back to the button that opened it
   };
   const [shapeFor, setShapeFor] = useState<string | null>(null);
   const [openFor, setOpenFor] = useState<{ key: string; title: string } | null>(null);
@@ -302,24 +301,22 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
           type="button"
           class="button secondary add-btn"
           ref={addBtn}
-          aria-label="Add to your day"
-          aria-expanded={adding || protecting}
-          aria-controls="add-menu"
+          aria-label="Add sessions"
           onClick={() => {
-            if (protecting) return closeProtect();
-            setAdding((a) => !a);
+            if (protecting) setProtecting(false);
+            onAddSessions(day);
           }}
         >
           <span aria-hidden="true">+</span> Add
         </button>
-        {/* Straight to protecting time, from now: for when you need a break more than a plan. */}
-        {day === today && upcoming && !protecting && (
+        {/* Straight to protecting time (from now, today): for when you need a break more than a plan. */}
+        {upcoming && !protecting && (
           <button
             type="button"
             class="button secondary"
+            ref={breakBtn}
             onClick={() => {
-              setAdding(false);
-              setBreakNow(true);
+              setBreakNow(day === today); // "Now" only makes sense today; a day ahead starts at its first free slot
               setProtecting(true);
             }}
           >
@@ -327,18 +324,8 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
           </button>
         )}
       </div>
-      {adding && !protecting && (
-        <div class="actions add-menu" id="add-menu" role="group" aria-label="Add to this day">
-          <button type="button" class="button secondary" onClick={() => { setAdding(false); onAddSessions(day); }}>
-            Sessions
-          </button>
-          <button type="button" class="button secondary" onClick={() => { setAdding(false); setBreakNow(false); setProtecting(true); }}>
-            A break for yourself
-          </button>
-        </div>
-      )}
       {protecting && (
-        <div id="add-menu">
+        <div id="protect-panel">
           <ProtectForm
             day={day}
             startNow={breakNow}
@@ -463,7 +450,8 @@ export function TodayScreen({ openToMeetNext, onOpenToMeetShown, name, program, 
         )}
       </section>
 
-      {upcoming && <SimulateInvite key={`simulate-${day}`} connections={connections} nextBreak={nextBreak} heldUntil={holding ? holding.end : null} paused={paused} />}
+      {/* Only on a day with a break still to come, so the invite lands on the day you're looking at, never late tonight. */}
+      {upcoming && nextBreak && <SimulateInvite key={`simulate-${day}`} connections={connections} nextBreak={nextBreak} heldUntil={holding ? holding.end : null} paused={paused} />}
 
       {openFor && (
         <OpenToMeetView
