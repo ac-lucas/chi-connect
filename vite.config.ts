@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => ({
     },
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'intro/*'], // intro/: the intro slides' art
+      includeAssets: ['favicon-48.png', 'apple-touch-icon.png', 'intro/*'], // intro/: the intro slides' art
       manifest: {
         name: 'Drawbridge',
         short_name: 'Drawbridge',
@@ -46,11 +46,10 @@ export default defineConfig(({ mode }) => ({
         start_url: './',
         scope: './',
         icons: [
-          // Placeholder art.
+          // The maskable one has the bridge shrunk into the safe zone, so a round or squircle mask doesn't cut it off.
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
       },
       workbox: {
